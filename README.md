@@ -2,9 +2,11 @@
 
 GTA VI gang-territory mod for story mode. Jason and Lucia start in San4San. Rival gangs hold nearby Key Lento turf, and the player can fight, recruit, and defend it.
 
+This mod is derived from the same faction and turf system used by the gangs in Grand Theft Auto: San Andreas.
+
 The live mod is a ViceHook plugin, `GangTerritories.asi`. The older Luau scripts are still in the repo and are not the running version.
 
-Wiki: [https://github.com/ori1202/gta-vise-mods/wiki](https://github.com/ori1202/gta-vise-mods/wiki)
+Wiki: [https://github.com/ori1202/Gang-Territories/wiki](https://github.com/ori1202/Gang-Territories/wiki)
 
 ## Requirements
 
@@ -46,7 +48,7 @@ Gang switching is not in the mod yet.
 
 ## Wiki
 
-Longer notes are in the [GitHub wiki](https://github.com/ori1202/gta-vise-mods/wiki) and in [`wiki/`](wiki/Home.md):
+Longer notes are in the [GitHub wiki](https://github.com/ori1202/Gang-Territories/wiki) and in [`wiki/`](wiki/Home.md):
 
 - [Install](wiki/Install.md)
 - [Gameplay](wiki/Gameplay.md)

@@ -1,5 +1,7 @@
 # Install
 
+This mod is still a beta.
+
 ## Requirements
 
 - GTA VI 1.0.2.1

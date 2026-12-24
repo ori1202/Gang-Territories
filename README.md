@@ -1,5 +1,7 @@
 # Gang Territories
 
+This mod is still a beta.
+
 GTA VI gang-territory mod for story mode. Jason and Lucia start in San4San. Rival gangs hold nearby Key Lento turf, and the player can fight, recruit, and defend it.
 
 This mod is derived from the same faction and turf system used by the gangs in Grand Theft Auto: San Andreas.

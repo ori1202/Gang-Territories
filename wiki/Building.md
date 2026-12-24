@@ -1,0 +1,29 @@
+# Building
+
+## Command
+
+```bash
+./build.sh
+```
+
+`build.sh` compiles the C++ files in `src/` with llvm-mingw and links ViceHook. The output is `build/GangTerritories.asi`.
+
+Set `MINGW` if the compiler is not at the path in `build.sh`.
+
+## Source
+
+| File | Role |
+|---|---|
+| `src/gang_territories.cpp` | Plugin entry and tick order |
+| `src/data.cpp` | JSON load and save |
+| `src/map.cpp` | Circles, badges, and the turf panel |
+| `src/spawn.cpp` | Gang defenders and war waves |
+| `src/war.cpp` | Offense, defense, and kill strength |
+| `src/recruit.cpp` | Crew, horn boarding, and income |
+| `src/ped.cpp` | Combat, weapons, and police hold |
+
+Startup runs from `ViceHookOnLoad`. The plugin does not start its script from `DllMain`.
+
+## Log
+
+`plugins/GangTerritories.log` records zone owners, spawns, kills, and wars.

@@ -1,0 +1,5 @@
+- [Home](Home.md)
+- [Install](Install.md)
+- [Gameplay](Gameplay.md)
+- [Data](Data.md)
+- [Building](Building.md)

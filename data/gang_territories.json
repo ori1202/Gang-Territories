@@ -1,7 +1,8 @@
 {
   "config": {
     "gangs_active": true,
-    "player_gang": "GROVE",
+    "player_gang": "SAN4SAN",
+    "player_members": ["Jason", "Lucia"],
     "zone_check_interval": 0.5,
     "scan_radius": 35.0,
     "spawn_range": 220.0,
@@ -37,41 +38,148 @@
     ]
   },
   "gangs": {
-    "GROVE": {
-      "name": "Grove",
-      "group": "GANG_GROVE",
-      "color": [70, 200, 0],
+    "PTT": {
+      "name": "PTT Youngin$",
+      "kind": "street",
+      "group": "GANG_PTT",
+      "color": [57, 255, 120],
+      "circle": "blip_style_activity",
+      "tag": "PT",
+      "badge": 7309055,
       "models": [
-        "ie_gange_m_00",
-        "ie_gange_m_01",
-        "ie_gange_m_02"
+        "g_m_y_pttyoungins_00",
+        "g_m_y_pttyoungins_01",
+        "g_f_y_pttyoungins_00"
       ],
       "fallback": "s_m_x_aa_securityguard_00",
       "weapons": ["PISTOL_38", "PISTOL"]
     },
-    "BALLAS": {
-      "name": "Ballas",
-      "group": "GANG_BALLAS",
-      "color": [200, 0, 200],
+    "SAN4SAN": {
+      "name": "San4San",
+      "kind": "street",
+      "group": "GANG_SAN4SAN",
+      "color": [220, 180, 40],
+      "circle": "blip_style_companion",
+      "tag": "S4",
+      "badge": 2287060,
       "models": [
-        "ie_gangi_m_00",
-        "ie_gangi_m_01",
-        "ie_gange_m_00"
-      ],
-      "fallback": "s_m_x_aa_securityguardwarehouse_00",
-      "weapons": ["PISTOL", "SMG"]
-    },
-    "VAGOS": {
-      "name": "Vagos",
-      "group": "GANG_VAGOS",
-      "color": [255, 200, 0],
-      "models": [
-        "cmp_ccart_m_00",
-        "cmp_ccart_m_01",
-        "cmp_ccart_m_02"
+        "g_m_m_san4san_00",
+        "g_m_m_san4san_grd_00",
+        "g_f_m_san4san_00"
       ],
       "fallback": "s_m_x_aa_securityguard_00",
-      "weapons": ["PISTOL_38", "SMG"]
+      "weapons": ["PISTOL_38", "PISTOL"]
+    },
+    "FINAL_CHAPTER": {
+      "name": "Final Chapter MC",
+      "kind": "street",
+      "group": "GANG_FINAL_CHAPTER",
+      "color": [180, 80, 20],
+      "circle": "blip_style_friendly",
+      "tag": "FC",
+      "badge": 7259903,
+      "models": [
+        "g_m_m_finalchapter_00",
+        "g_m_m_finalchapter_grd_00",
+        "g_f_m_finalchapter_00"
+      ],
+      "fallback": "s_m_x_aa_securityguard_00",
+      "weapons": ["SHOTGUN", "PISTOL"]
+    },
+    "MARABUNTA": {
+      "name": "Marabunta Grande",
+      "kind": "street",
+      "group": "GANG_MARABUNTA",
+      "color": [30, 80, 200],
+      "circle": "blip_style_objective",
+      "tag": "M7",
+      "badge": 16743578,
+      "models": [
+        "g_m_m_m7mara_00",
+        "g_m_m_m7mara_01",
+        "g_f_m_m7mara_00"
+      ],
+      "fallback": "s_m_x_aa_securityguard_00",
+      "weapons": ["PISTOL", "SMG"]
+    },
+    "KOLT": {
+      "name": "Kolt & Associates",
+      "kind": "street",
+      "group": "GANG_KOLT",
+      "color": [200, 200, 210],
+      "circle": "blip_style_objective_minor",
+      "tag": "KA",
+      "badge": 12075630,
+      "models": [
+        "g_m_m_koltandassoc_00",
+        "g_m_m_koltandassoc_grd_00",
+        "g_f_m_koltandassoc_00"
+      ],
+      "fallback": "s_m_x_aa_securityguard_00",
+      "weapons": ["PISTOL", "SMG"]
+    },
+    "GUARDIA": {
+      "name": "Guardia Brothers",
+      "kind": "organization",
+      "group": "GANG_GUARDIA",
+      "color": [200, 30, 30],
+      "circle": "blip_style_activity",
+      "tag": "GB",
+      "badge": 7309055,
+      "models": [
+        "g_m_m_guardia_00",
+        "g_m_m_guardia_grd_00",
+        "g_f_m_guardia_00"
+      ],
+      "fallback": "s_m_x_aa_securityguard_00",
+      "weapons": ["PISTOL", "RIFLE"]
+    },
+    "POLILLA": {
+      "name": "La Polilla Negra",
+      "kind": "organization",
+      "group": "GANG_POLILLA",
+      "color": [80, 20, 90],
+      "circle": "blip_style_friendly",
+      "tag": "PN",
+      "badge": 7259903,
+      "models": [
+        "g_m_m_polillanegra_00",
+        "g_m_m_polillanegra_01",
+        "g_f_m_polillanegra_00"
+      ],
+      "fallback": "s_m_x_aa_securityguard_00",
+      "weapons": ["SMG", "RIFLE"]
+    },
+    "KINGFISHERS": {
+      "name": "Kingfishers",
+      "kind": "organization",
+      "group": "GANG_KINGFISHERS",
+      "color": [90, 140, 40],
+      "circle": "blip_style_objective",
+      "tag": "KF",
+      "badge": 16743578,
+      "models": [
+        "g_m_m_kingfishers_00",
+        "g_m_m_kingfishers_grd_00",
+        "g_f_m_kingfishers_00"
+      ],
+      "fallback": "s_m_x_aa_securityguard_00",
+      "weapons": ["SHOTGUN", "PISTOL"]
+    },
+    "BALKAN": {
+      "name": "Balkan Mob",
+      "kind": "organization",
+      "group": "GANG_BALKAN",
+      "color": [120, 20, 20],
+      "circle": "blip_style_objective_minor",
+      "tag": "BM",
+      "badge": 12075630,
+      "models": [
+        "cs_dardan",
+        "cs_burim"
+      ],
+      "fallback": "s_m_x_aa_securityguard_00",
+      "weapons": ["PISTOL", "SMG"]
     }
   },
   "zones": [
@@ -81,7 +189,7 @@
       "name": "Jason's House",
       "war_eligible": true,
       "defenders": 3,
-      "strength": { "GROVE": 40, "BALLAS": 0, "VAGOS": 0 },
+      "strength": { "SAN4SAN": 40 },
       "parts": [
         { "x": -2355.0, "y": -5515.0, "z": 8.4, "rot_z": 18.0, "sx": 145.0, "sy": 70.0, "sz": 60.0 },
         { "x": -2400.0, "y": -5575.0, "z": 8.4, "rot_z": 18.0, "sx": 65.0, "sy": 95.0, "sz": 60.0 }
@@ -93,7 +201,7 @@
       "name": "Chuck's Tackle",
       "war_eligible": true,
       "defenders": 3,
-      "strength": { "GROVE": 0, "BALLAS": 40, "VAGOS": 0 },
+      "strength": { "PTT": 40 },
       "parts": [
         { "x": -2140.0, "y": -5525.0, "z": 5.9, "rot_z": -12.0, "sx": 150.0, "sy": 72.0, "sz": 60.0 },
         { "x": -2095.0, "y": -5470.0, "z": 5.9, "rot_z": -12.0, "sx": 70.0, "sy": 80.0, "sz": 60.0 }
@@ -105,7 +213,7 @@
       "name": "Key Lento Waterfront",
       "war_eligible": true,
       "defenders": 3,
-      "strength": { "GROVE": 0, "BALLAS": 0, "VAGOS": 40 },
+      "strength": { "KINGFISHERS": 40 },
       "parts": [
         { "x": -2265.0, "y": -5705.0, "z": 4.3, "rot_z": 25.0, "sx": 180.0, "sy": 65.0, "sz": 60.0 },
         { "x": -2195.0, "y": -5750.0, "z": 4.3, "rot_z": -20.0, "sx": 90.0, "sy": 55.0, "sz": 60.0 }

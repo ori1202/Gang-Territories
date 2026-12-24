@@ -1,0 +1,37 @@
+#include "common.hpp"
+
+FILE* g_log = nullptr;
+std::wstring g_dir;
+std::mt19937 g_rng{std::random_device{}()};
+Config g_cfg;
+std::map<std::string, Gang> g_gangs;
+std::vector<Zone> g_zones;
+std::vector<int> g_volumes;
+std::vector<Ped> g_wave;
+std::vector<Ped> g_recruits;
+std::map<uint64_t, bool> g_counted;
+std::map<uint64_t, std::string> g_hurt;
+
+Offense g_offense = Offense::None;
+Defense g_defense = Defense::None;
+int g_fight = -1;
+std::string g_attacker;
+float g_provocation = 0;
+int g_ferocity = 0;
+float g_difficulty = 0;
+float g_waveWait = 0;
+float g_leaveMs = 0;
+bool g_leaveWarned = false;
+float g_nextAttackMs = 0;
+float g_fightTimerMs = 0;
+float g_respect = 0;
+int g_cash = 0;
+float g_territoryPct = 0;
+std::map<std::string, int> g_zoneCounts;
+float g_incomeAccum = 0;
+float g_saveAccum = 0;
+float g_checkAccum = 0;
+bool g_dirty = false;
+bool g_ready = false;
+int g_savedWanted = -1;
+bool g_combatLogged = false;

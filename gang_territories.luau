@@ -4,20 +4,17 @@
 
 local WorldNav = require("world_nav")
 
--- Verified 1.0.2.1 area blip styles (from scripts/lib/game_ui_styles.luau):
---   BLIP_STYLE_AREA                (0x4A60B7C0) -- shaded zone fill, no center marker
---   BLIP_STYLE_AREA_BOUNDS         (0xEEF34897) -- shaded zone with border
---   BLIP_STYLE_AREA_BOUNDS_OVERLAY (0xDE0E8279) -- overlay shaded zone with border
+-- Verified 1.0.2.1 area blip style (from scripts/lib/game_ui_styles.luau).
+-- Renders shaded polygonal zone fills on the minimap and pause map with no center marker.
 local ZONE_STYLE = vise.joaat("BLIP_STYLE_AREA")
 
 -- Verified 1.0.2.1 volume type hash from VOLUME::_CREATE_VOLUME_BY_HASH (0x9FDE1AC6).
 local VOL_BOX = vise.joaat("volBox")
 
--- Colours are HudColorMgr joaat32 hashes (used by MAP::_BLIP_OVERRIDE_COLOUR).
 local GANGS = {
-    grove  = { name = "Grove",  color = vise.joaat("COLOR_GREEN") },
-    ballas = { name = "Ballas", color = vise.joaat("COLOR_PURPLE") },
-    vagos  = { name = "Vagos",  color = vise.joaat("COLOR_YELLOW") },
+    grove  = { name = "Grove" },
+    ballas = { name = "Ballas" },
+    vagos  = { name = "Vagos" },
 }
 
 type BoxPart = {
@@ -89,7 +86,7 @@ local function cleanup()
     active_volumes = {}
 end
 
-local function add_volume_blip(vol: number, color_hash: number): number?
+local function add_volume_blip(vol: number): number?
     local ok, id = pcall(
         vise.native.call,
         "MAP::_BLIP_ADD_FOR_VOLUME",
@@ -101,7 +98,6 @@ local function add_volume_blip(vol: number, color_hash: number): number?
     if not ok or type(id) ~= "number" or id == 0 then
         return nil
     end
-    pcall(vise.native.call, "MAP::_BLIP_OVERRIDE_COLOUR", "i32,b,u32->b", id, true, color_hash)
     table.insert(active_blips, id)
     return id
 end
@@ -124,7 +120,6 @@ local function create_box_volume(part: BoxPart): number?
 end
 
 local function add_zone(zone: TerritoryZone)
-    local gang = GANGS[zone.gang]
     local sub_vols: { number } = {}
     for _, part in ipairs(zone.parts) do
         local v = create_box_volume(part)
@@ -138,8 +133,7 @@ local function add_zone(zone: TerritoryZone)
         return
     end
 
-    -- First try combining the rotated boxes into a single aggregate volume so the map
-    -- renders one merged polygon; fall back to one volume blip per box if needed.
+    -- Combine the rotated boxes into a single aggregate volume so the map renders one merged polygon.
     if #sub_vols > 1 then
         local ok_agg, agg = pcall(vise.native.call, "VOLUME::CREATE_VOLUME_AGGREGATE", "->i32")
         if ok_agg and type(agg) == "number" and agg ~= 0 and agg ~= -1 then
@@ -147,26 +141,27 @@ local function add_zone(zone: TerritoryZone)
             for _, sv in ipairs(sub_vols) do
                 pcall(vise.native.call, "VOLUME::_ADD_BOUNDS_TO_AGGREGATE_VOLUME", "i32,i32->", agg, sv)
             end
-            local agg_blip = add_volume_blip(agg, gang.color)
+            local agg_blip = add_volume_blip(agg)
             if agg_blip ~= nil then
                 vise.log(string.format(
                     "[gang_territories] drew %s (%s) as aggregate polygon (%d boxes, vol=%d, blip=%d)",
-                    zone.id, gang.name, #sub_vols, agg, agg_blip
+                    zone.id, GANGS[zone.gang].name, #sub_vols, agg, agg_blip
                 ))
                 return
             end
         end
     end
 
+    -- Fallback: one blip per rotated box.
     local count = 0
     for _, sv in ipairs(sub_vols) do
-        if add_volume_blip(sv, gang.color) ~= nil then
+        if add_volume_blip(sv) ~= nil then
             count += 1
         end
     end
     vise.log(string.format(
         "[gang_territories] drew %s (%s) as %d box volume blips",
-        zone.id, gang.name, count
+        zone.id, GANGS[zone.gang].name, count
     ))
 end
 

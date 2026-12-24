@@ -1,5 +1,31 @@
 # Gameplay
 
+## How to play
+
+1. Load story mode as Jason or Lucia. Both start in San4San.
+2. Go to Key Lento. Jason's House is San4San turf. Chuck's Tackle is PTT Youngin$ turf. Key Lento Waterfront is Kingfishers turf.
+3. Watch the panel on the left. Outside a zone it shows how much turf San4San holds, cash, and respect. Inside a zone it shows the owner and the strength numbers.
+4. On owned turf, walk up to San4San members to recruit them. Crew size depends on respect.
+5. In a vehicle, horn near San4San members on owned turf. They get in and stay in the car.
+6. Drive onto rival turf. Rival gang members attack. Horn crew get out and fight them.
+7. Kill rival members to lower that gang's strength by 5. Three kills close together start a gang war.
+8. Stay in the war zone and clear the waves. After 10 seconds away the game warns you to return. After 30 seconds away the war fails.
+9. If your turf is under attack, get there before the timer runs out and clear the attackers.
+
+Police stay out of a gang fight. Loading a saved game puts the zones, badges, and turf back.
+
+## What you can do
+
+- See each Key Lento zone on the map as a circle with a gang badge.
+- Check who owns a zone and how strong each gang is.
+- Recruit San4San members on owned turf.
+- Horn a vehicle near San4San members to fill the car with crew.
+- Take crew onto rival turf and fight the gang that holds it.
+- Start a gang war by killing rival members, then take the zone by winning the waves.
+- Defend owned turf when a rival gang attacks it.
+- Earn cash from owned zones, and earn respect by winning wars.
+- Keep cash, respect, and zone strength in the mod save.
+
 ## Gangs
 
 Street gangs:
@@ -21,13 +47,15 @@ Jason and Lucia are in San4San. Changing gangs is not implemented.
 
 ## Turf
 
-Each zone has a strength value for every gang. The gang with the highest strength owns the zone. The map draws each zone as a circle with a gang badge. The panel on the left shows the owner and the strength numbers.
+Each zone has a strength value for every gang. The gang with the highest strength owns the zone. The map draws each zone as a circle with a gang badge.
 
-Killing a rival gang member lowers that gang's strength by 5. Three kills close together start a gang war. Winning the war takes the zone.
+Killing a rival gang member lowers that gang's strength by 5. Three kills close together start a gang war. A war has three waves. Winning the war takes the zone.
+
+Rival gangs can also attack owned turf. The panel shows the attack and the time left to arrive.
 
 ## Crew
 
-On owned turf, nearby San4San members can join the player. Horn a vehicle near them and they get in and stay in. The crew fights rival gangs. A crew death costs respect.
+On owned turf, nearby San4San members can join the player once respect is high enough. Horn a vehicle near them and they get in and stay in. The crew fights rival gangs. A crew death costs respect.
 
 ## Police
 

@@ -7,7 +7,7 @@ The running mod is the C++ ViceHook plugin in `src/`.
 ## Pages
 
 - [Install](Install.md)
-- [Gameplay](Gameplay.md)
+- [Gameplay](Gameplay.md) — how to play and what you can do
 - [Data](Data.md)
 - [Building](Building.md)
 

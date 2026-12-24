@@ -1,5 +1,7 @@
 # Gang Territories
 
+![Gang Territories banner](banner.png)
+
 This mod is still a beta.
 
 GTA VI gang-territory mod for story mode. Jason and Lucia start in San4San. Rival gangs hold nearby Key Lento turf, and the player can fight, recruit, and defend it.
@@ -23,6 +25,14 @@ Wiki: [https://github.com/ori1202/Gang-Territories/wiki](https://github.com/ori1
 ```
 
 The plugin is written to `build/GangTerritories.asi`.
+
+For the balance debug window:
+
+```bash
+./build.sh dev
+```
+
+That writes `build/GangTerritories.dev.asi`. In game, F3 opens the window. Up and Down select a value. F4 lowers it. F5 raises it.
 
 ## Install
 

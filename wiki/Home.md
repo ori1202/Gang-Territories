@@ -18,3 +18,5 @@ The running mod is the C++ ViceHook plugin in `src/`. The Luau files are the ear
 | Jason's House | San4San |
 | Chuck's Tackle | PTT Youngin$ |
 | Key Lento Waterfront | Kingfishers |
+
+The map draws each zone as a circle with a gang badge. The panel on the left shows the owner and the strength numbers.

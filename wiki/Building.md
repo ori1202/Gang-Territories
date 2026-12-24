@@ -21,6 +21,10 @@ Set `MINGW` if the compiler is not at the path in `build.sh`.
 | `src/war.cpp` | Offense, defense, and kill strength |
 | `src/recruit.cpp` | Crew, horn boarding, and income |
 | `src/ped.cpp` | Combat, weapons, and police hold |
+| `src/zones.cpp` | Zone volumes and containment |
+| `src/info.cpp` | Strength, ownership, and weapons |
+| `src/state.cpp` | Shared plugin state |
+| `src/log.cpp` | Plugin log |
 
 Startup runs from `ViceHookOnLoad`. The plugin does not start its script from `DllMain`.
 

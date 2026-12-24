@@ -27,7 +27,7 @@ Killing a rival gang member lowers that gang's strength by 5. Three kills close 
 
 ## Crew
 
-On owned turf, nearby San4San members can join the player. Horn a vehicle near them and they get in. The crew fights rival gangs. A crew death costs respect.
+On owned turf, nearby San4San members can join the player. Horn a vehicle near them and they get in and stay in. The crew fights rival gangs. A crew death costs respect.
 
 ## Police
 
@@ -36,3 +36,7 @@ During a gang fight the wanted level stays at zero and police ignore the player.
 ## Income
 
 Owned zones pay cash on a timer while gangs are active.
+
+## Saves
+
+Cash, respect, and zone strength are written to `plugins/GangTerritories/save.json`. After a game load the mod starts again and redraws the turf.

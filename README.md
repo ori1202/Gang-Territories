@@ -4,6 +4,8 @@ GTA VI gang-territory mod for story mode. Jason and Lucia start in San4San. Riva
 
 The live mod is a ViceHook plugin, `GangTerritories.asi`. The older Luau scripts are still in the repo and are not the running version.
 
+Wiki: [https://github.com/ori1202/gta-vise-mods/wiki](https://github.com/ori1202/gta-vise-mods/wiki)
+
 ## Requirements
 
 - GTA VI 1.0.2.1
@@ -25,7 +27,9 @@ Copy these into the game's ViceHook folders:
 - `build/GangTerritories.asi` → `plugins/GangTerritories.asi`
 - `data/gang_territories.json` → `plugins/GangTerritories/gang_territories.json`
 
-The plugin writes its log to `plugins/GangTerritories.log` and its save to `plugins/GangTerritories/save.json`.
+On Vodka those folders live under `~/.local/share/vodka/app/plugins/`.
+
+The plugin writes its log to `plugins/GangTerritories.log` and its save to `plugins/GangTerritories/save.json`. Restart the game after replacing the plugin.
 
 ## Play
 
@@ -36,12 +40,13 @@ The plugin writes its log to `plugins/GangTerritories.log` and its save to `plug
 - Horn a vehicle near San4San members to have them get in and fight rival gangs.
 - Kill rival gang members to lower that gang's strength. Enough kills start a gang war.
 - Police stay out of a gang fight.
+- Loading a saved game puts the zones, badges, and crew back.
 
 Gang switching is not in the mod yet.
 
 ## Wiki
 
-Longer notes are in [`wiki/`](wiki/Home.md):
+Longer notes are in the [GitHub wiki](https://github.com/ori1202/gta-vise-mods/wiki) and in [`wiki/`](wiki/Home.md):
 
 - [Install](wiki/Install.md)
 - [Gameplay](wiki/Gameplay.md)
@@ -57,3 +62,4 @@ Longer notes are in [`wiki/`](wiki/Home.md):
 | `build.sh` | Plugin build |
 | `lib/`, `gang_territories.luau` | Earlier Luau version |
 | `third_party/` | ViceHook SDK and VISE headers |
+| `wiki/` | Wiki pages |

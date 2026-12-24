@@ -15,6 +15,8 @@ Build the plugin with `./build.sh`, then copy:
 | `build/GangTerritories.asi` | `plugins/GangTerritories.asi` |
 | `data/gang_territories.json` | `plugins/GangTerritories/gang_territories.json` |
 
+On Vodka the plugin folder is `~/.local/share/vodka/app/plugins/`.
+
 Restart the game after replacing the plugin. A running game keeps the plugin that was loaded at startup.
 
 ## Runtime files
@@ -24,4 +26,4 @@ Restart the game after replacing the plugin. A running game keeps the plugin tha
 | `plugins/GangTerritories.log` | Plugin log |
 | `plugins/GangTerritories/save.json` | Cash, respect, and zone strength |
 
-Loading an older save that still uses Grove, Ballas, and Vagos leaves the new starting strengths in place.
+Loading a saved game rebuilds the zones, map circles, and badges. Loading an older save that still uses Grove, Ballas, and Vagos leaves the new starting strengths in place.

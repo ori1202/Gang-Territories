@@ -2,7 +2,7 @@
 
 Gang Territories is a GTA VI story-mode mod. Jason and Lucia belong to San4San. Three Key Lento zones start under San4San, PTT Youngin$, and the Kingfishers. The other Leonida gangs are in the data and can take turf through wars.
 
-The running mod is the C++ ViceHook plugin in `src/`. The Luau files are the earlier version.
+The running mod is the C++ ViceHook plugin in `src/`.
 
 ## Pages
 

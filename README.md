@@ -4,7 +4,7 @@ GTA VI gang-territory mod for story mode. Jason and Lucia start in San4San. Riva
 
 This mod is derived from the same faction and turf system used by the gangs in Grand Theft Auto: San Andreas.
 
-The live mod is a ViceHook plugin, `GangTerritories.asi`. The older Luau scripts are still in the repo and are not the running version.
+The live mod is a ViceHook plugin, `GangTerritories.asi`.
 
 Wiki: [https://github.com/ori1202/Gang-Territories/wiki](https://github.com/ori1202/Gang-Territories/wiki)
 
@@ -62,6 +62,5 @@ Longer notes are in the [GitHub wiki](https://github.com/ori1202/Gang-Territorie
 | `src/` | C++ plugin |
 | `data/gang_territories.json` | Gangs, zones, and models |
 | `build.sh` | Plugin build |
-| `lib/`, `gang_territories.luau` | Earlier Luau version |
 | `third_party/` | ViceHook SDK and VISE headers |
 | `wiki/` | Wiki pages |

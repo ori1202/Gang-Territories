@@ -1,4 +1,4 @@
--- Spawns zone defenders with the-contractor model wait and find timing.
+-- Spawns gang peds with the-contractor model wait and find timing.
 
 local Ped = require("gt_ped")
 local Combat = require("gt_combat")
@@ -9,6 +9,7 @@ local Spawn = {}
 
 local jobs = {}
 local claimed: { [string]: boolean } = {}
+local ready_cb = nil
 
 local function dist2(ax: number, ay: number, bx: number, by: number): number
     local dx = ax - bx
@@ -33,6 +34,10 @@ local function zone_by_id(states, id: string)
     return nil
 end
 
+function Spawn.set_ready(cb)
+    ready_cb = cb
+end
+
 function Spawn.claimed(ped: string): boolean
     return claimed[ped] == true
 end
@@ -50,11 +55,42 @@ function Spawn.reset()
     claimed = {}
 end
 
+function Spawn.pending(zone_id: string?): boolean
+    for _, job in ipairs(jobs) do
+        if (zone_id == nil or job.zone_id == zone_id) and (job.st == "load" or job.st == "find") then
+            return true
+        end
+    end
+    return false
+end
+
+function Spawn.queue_ped(opts)
+    local gx, gy, gz = ground_point(opts.x, opts.y, opts.z)
+    table.insert(jobs, {
+        zone_id = opts.zone_id,
+        gang_id = opts.gang_id,
+        role = opts.role,
+        hostile = opts.hostile == true,
+        weapon = opts.weapon,
+        accuracy = opts.accuracy,
+        model = Ped.hash64(opts.model) or opts.model,
+        fallback = Ped.hash64(opts.fallback) or opts.fallback,
+        used_fallback = false,
+        x = gx,
+        y = gy,
+        z = gz,
+        st = "load",
+        t = opts.clock,
+        look_at = 0.0,
+    })
+end
+
 function Spawn.queue(state, data, clock: number)
     if state.spawn_queued or state.spawned then
         return
     end
-    local gang = Data.gang(data, state.def.gang)
+    local gang_id = state.owner
+    local gang = if gang_id ~= nil then Data.gang(data, gang_id) else nil
     if gang == nil then
         state.spawn_failed = true
         return
@@ -63,38 +99,42 @@ function Spawn.queue(state, data, clock: number)
     local ax, ay, az = Map.anchor(state.def)
     local count = math.max(1, state.def.defenders)
     local offsets = data.config.spawn_offsets
+    local hostile = gang_id ~= data.config.player_gang
     for i = 1, count do
         local off = offsets[((i - 1) % #offsets) + 1]
         local model = gang.model_hashes[((i - 1) % #gang.model_hashes) + 1]
-        local gx, gy, gz = ground_point(ax + off.dx, ay + off.dy, az)
-        table.insert(jobs, {
+        local weapon = nil
+        if #gang.weapon_hashes > 0 then
+            weapon = gang.weapon_hashes[((i - 1) % #gang.weapon_hashes) + 1]
+        end
+        Spawn.queue_ped({
             zone_id = state.def.id,
-            model = Ped.hash64(model) or model,
-            fallback = Ped.hash64(gang.fallback_hash) or gang.fallback_hash,
-            used_fallback = false,
-            x = gx,
-            y = gy,
-            z = gz,
-            st = "load",
-            t = clock,
-            look_at = 0.0,
+            gang_id = gang_id,
+            role = "ambient",
+            hostile = hostile,
+            weapon = weapon,
+            accuracy = 40,
+            model = model,
+            fallback = gang.fallback_hash,
+            x = ax + off.dx,
+            y = ay + off.dy,
+            z = az,
+            clock = clock,
         })
     end
-    vise.log(string.format("[gang_territories] spawning %d defenders for %s", count, state.def.id))
+    vise.log(string.format("[gang_territories] spawning %d %s in %s", count, gang_id, state.def.id))
 end
 
 local function finish(state)
-    for _, job in ipairs(jobs) do
-        if job.zone_id == state.def.id and (job.st == "load" or job.st == "find") then
-            return
-        end
+    if Spawn.pending(state.def.id) then
+        return
     end
     if #state.defenders > 0 then
         state.spawned = true
-        vise.log(string.format("[gang_territories] %s has %d defender(s)", state.def.id, #state.defenders))
+        vise.log(string.format("[gang_territories] %s has %d gang ped(s)", state.def.id, #state.defenders))
     else
         state.spawn_failed = true
-        vise.log("[gang_territories] spawn failed for " .. state.def.id .. "; using nearby peds")
+        vise.log("[gang_territories] spawn failed for " .. state.def.id)
     end
 end
 
@@ -124,8 +164,11 @@ local function fail_or_fallback(job, states, clock: number)
     job.st = "failed"
     pcall(vise.native.call, "STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", job.model)
     local state = zone_by_id(states, job.zone_id)
-    if state ~= nil then
+    if state ~= nil and job.role == "ambient" then
         finish(state)
+    end
+    if ready_cb ~= nil then
+        ready_cb(job, nil, state)
     end
 end
 
@@ -188,14 +231,27 @@ function Spawn.tick(states, data, player: string, clock: number)
         pcall(vise.native.call, "ENTITY::SET_ENTITY_ALPHA", "h,i32,b->", ped, 255, false)
         pcall(vise.native.call, "ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY", "h,b->b", ped, false)
         pcall(vise.native.call, "STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED", "u64->", job.model)
+        Combat.arm(ped, job.weapon, job.accuracy)
         local state = zone_by_id(states, job.zone_id)
-        if state ~= nil then
+        local gang = if job.gang_id ~= nil then Data.gang(data, job.gang_id) else nil
+        local group = if gang ~= nil then gang.group_hash else 0
+        if job.hostile then
+            Combat.enroll(ped, group, false)
+        else
+            Combat.enroll(ped, group, true)
+            Combat.wander(ped, job.x, job.y, job.z, 28.0)
+        end
+        if state ~= nil and job.role == "ambient" then
             table.insert(state.defenders, ped)
-            Combat.enroll(ped, state.group)
-            vise.log(string.format(
-                "[gang_territories] defender ready in %s (%.1fs, %s)",
-                state.def.id, clock - job.t, job.model
-            ))
+        end
+        vise.log(string.format(
+            "[gang_territories] %s ready in %s (%.1fs, %s)",
+            job.role, job.zone_id, clock - job.t, job.model
+        ))
+        if ready_cb ~= nil then
+            ready_cb(job, ped, state)
+        end
+        if state ~= nil and job.role == "ambient" then
             finish(state)
         end
         return
@@ -203,8 +259,8 @@ function Spawn.tick(states, data, player: string, clock: number)
 
     if clock - job.t > config.find_wait then
         vise.log(string.format(
-            "[gang_territories] defender %s not found after %.0fs in %s",
-            job.model, config.find_wait, job.zone_id
+            "[gang_territories] %s %s not found after %.0fs in %s",
+            job.role, job.model, config.find_wait, job.zone_id
         ))
         fail_or_fallback(job, states, clock)
     end

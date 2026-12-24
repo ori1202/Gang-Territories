@@ -2,6 +2,7 @@
 
 local Data = require("gt_data")
 local Ids = require("gt_ids")
+local Info = require("gt_info")
 
 local Map = {}
 
@@ -68,21 +69,40 @@ function Map.cleanup()
     volumes = {}
 end
 
+function Map.refresh_color(state, data, pulse: boolean)
+    local color = Info.color(
+        state.def,
+        data.gangs,
+        data.config.gangs_active ~= false,
+        state.def.war_eligible,
+        pulse
+    )
+    state.color = color
+    local owner = Info.dominant(state.def) or "NONE"
+    vise.log(string.format(
+        "[gang_territories] %s owner=%s rgba=%d,%d,%d,%d mode=%d",
+        state.def.id, owner, color.r, color.g, color.b, color.a, color.mode
+    ))
+end
+
 function Map.draw(data)
     Map.cleanup()
     local states = {}
     for _, zone in ipairs(data.zones) do
-        local gang = Data.gang(data, zone.gang)
-        local gang_name = if gang ~= nil then gang.name else zone.gang
+        local owner = Info.dominant(zone)
+        local gang = if owner ~= nil then Data.gang(data, owner) else nil
+        local gang_name = if gang ~= nil then gang.name else "None"
         local state = {
             def = zone,
             volume = nil,
             active = false,
             group = if gang ~= nil then gang.group_hash else 0,
+            owner = owner,
             spawned = false,
             spawn_queued = false,
             spawn_failed = false,
             defenders = {},
+            color = nil,
         }
 
         local boxes = {}
@@ -98,6 +118,7 @@ function Map.draw(data)
             continue
         end
 
+        local drawn = false
         if #boxes > 1 then
             local ok, agg = pcall(vise.native.call, "VOLUME::CREATE_VOLUME_AGGREGATE", "->i32")
             if ok and type(agg) == "number" and agg ~= 0 and agg ~= -1 then
@@ -112,20 +133,22 @@ function Map.draw(data)
                         "[gang_territories] drew %s (%s) as aggregate polygon (%d boxes, vol=%d, blip=%d)",
                         zone.id, gang_name, #boxes, agg, blip
                     ))
-                    table.insert(states, state)
-                    continue
+                    drawn = true
                 end
             end
         end
 
-        state.volume = boxes[1]
-        local count = 0
-        for _, vol in ipairs(boxes) do
-            if add_blip(vol) ~= nil then
-                count += 1
+        if not drawn then
+            state.volume = boxes[1]
+            local count = 0
+            for _, vol in ipairs(boxes) do
+                if add_blip(vol) ~= nil then
+                    count += 1
+                end
             end
+            vise.log(string.format("[gang_territories] drew %s (%s) as %d box volume blips", zone.id, gang_name, count))
         end
-        vise.log(string.format("[gang_territories] drew %s (%s) as %d box volume blips", zone.id, gang_name, count))
+        Map.refresh_color(state, data, false)
         table.insert(states, state)
     end
     return states

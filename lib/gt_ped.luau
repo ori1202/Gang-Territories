@@ -48,12 +48,33 @@ function Ped.coords(h: string): (number?, number?)
     return nil, nil
 end
 
+function Ped.coords3(h: string): (number?, number?, number?)
+    local ok, x, y, z = pcall(vise.native.call, "ENTITY::GET_ENTITY_COORDS", "h,b->v3", h, true)
+    if ok and type(x) == "number" and type(y) == "number" and type(z) == "number" then
+        return x, y, z
+    end
+    return nil, nil, nil
+end
+
 function Ped.model(h: string): string?
     local ok, model = pcall(vise.native.call, "ENTITY::GET_ENTITY_MODEL", "h->u64", h)
     if ok then
         return Ped.hash64(model)
     end
     return nil
+end
+
+function Ped.damaged_by(victim: string, attacker: string): boolean
+    local ok, hit = pcall(
+        vise.native.call,
+        "ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY",
+        "h,h,b,b->b",
+        victim,
+        attacker,
+        true,
+        true
+    )
+    return ok and Ped.yes(hit)
 end
 
 function Ped.closest(x: number, y: number, z: number, radius: number, player: string): string?

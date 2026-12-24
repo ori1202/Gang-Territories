@@ -1,5 +1,7 @@
 {
   "config": {
+    "gangs_active": true,
+    "player_gang": "GROVE",
     "zone_check_interval": 0.5,
     "scan_radius": 35.0,
     "spawn_range": 220.0,
@@ -11,6 +13,12 @@
     "player_group": "PLAYER",
     "rel_hate": "HATE",
     "rel_ignore": "IGNORE",
+    "rel_like": "LIKE",
+    "neighbor_dist": 80.0,
+    "attack_min_ms": 648000,
+    "attack_max_ms": 1620000,
+    "income_every_s": 60.0,
+    "income_base": 50,
     "probe_offsets": [
       { "dx": 0.0, "dy": 0.0 },
       { "dx": 18.0, "dy": 0.0 },
@@ -29,42 +37,51 @@
     ]
   },
   "gangs": {
-    "grove": {
+    "GROVE": {
       "name": "Grove",
       "group": "GANG_GROVE",
+      "color": [70, 200, 0],
       "models": [
         "ie_gange_m_00",
         "ie_gange_m_01",
         "ie_gange_m_02"
       ],
-      "fallback": "s_m_x_aa_securityguard_00"
+      "fallback": "s_m_x_aa_securityguard_00",
+      "weapons": ["PISTOL_38", "PISTOL"]
     },
-    "ballas": {
+    "BALLAS": {
       "name": "Ballas",
       "group": "GANG_BALLAS",
+      "color": [200, 0, 200],
       "models": [
         "ie_gangi_m_00",
         "ie_gangi_m_01",
         "ie_gange_m_00"
       ],
-      "fallback": "s_m_x_aa_securityguardwarehouse_00"
+      "fallback": "s_m_x_aa_securityguardwarehouse_00",
+      "weapons": ["PISTOL", "SMG"]
     },
-    "vagos": {
+    "VAGOS": {
       "name": "Vagos",
       "group": "GANG_VAGOS",
+      "color": [255, 200, 0],
       "models": [
         "cmp_ccart_m_00",
         "cmp_ccart_m_01",
         "cmp_ccart_m_02"
       ],
-      "fallback": "s_m_x_aa_securityguard_00"
+      "fallback": "s_m_x_aa_securityguard_00",
+      "weapons": ["PISTOL_38", "SMG"]
     }
   },
   "zones": [
     {
       "id": "key_lento_west",
-      "gang": "grove",
+      "info_id": "key_lento_west",
+      "name": "Jason's House",
+      "war_eligible": true,
       "defenders": 3,
+      "strength": { "GROVE": 40, "BALLAS": 0, "VAGOS": 0 },
       "parts": [
         { "x": -2355.0, "y": -5515.0, "z": 8.4, "rot_z": 18.0, "sx": 145.0, "sy": 70.0, "sz": 60.0 },
         { "x": -2400.0, "y": -5575.0, "z": 8.4, "rot_z": 18.0, "sx": 65.0, "sy": 95.0, "sz": 60.0 }
@@ -72,8 +89,11 @@
     },
     {
       "id": "key_lento_east",
-      "gang": "ballas",
+      "info_id": "key_lento_east",
+      "name": "Chuck's Tackle",
+      "war_eligible": true,
       "defenders": 3,
+      "strength": { "GROVE": 0, "BALLAS": 40, "VAGOS": 0 },
       "parts": [
         { "x": -2140.0, "y": -5525.0, "z": 5.9, "rot_z": -12.0, "sx": 150.0, "sy": 72.0, "sz": 60.0 },
         { "x": -2095.0, "y": -5470.0, "z": 5.9, "rot_z": -12.0, "sx": 70.0, "sy": 80.0, "sz": 60.0 }
@@ -81,8 +101,11 @@
     },
     {
       "id": "key_lento_south",
-      "gang": "vagos",
+      "info_id": "key_lento_south",
+      "name": "Key Lento Waterfront",
+      "war_eligible": true,
       "defenders": 3,
+      "strength": { "GROVE": 0, "BALLAS": 0, "VAGOS": 40 },
       "parts": [
         { "x": -2265.0, "y": -5705.0, "z": 4.3, "rot_z": 25.0, "sx": 180.0, "sy": 65.0, "sz": 60.0 },
         { "x": -2195.0, "y": -5750.0, "z": 4.3, "rot_z": -20.0, "sx": 90.0, "sy": 55.0, "sz": 60.0 }

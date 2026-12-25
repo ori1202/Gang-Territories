@@ -431,6 +431,7 @@ void forgetWorld() {
         z.spawned = false;
         z.armedTier = -1;
         z.carFixAt = 0;
+        z.heldBy.clear();
         z.blip = 0;
         z.badge = 0;
         z.volume = 0;

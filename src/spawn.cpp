@@ -3,10 +3,45 @@
 #include <algorithm>
 #include <cmath>
 #include <random>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
+
+namespace {
+
+constexpr uint32_t kGameBuild = 1794606036;
+constexpr uintptr_t kModItemCatalog = 0x0AB83EB8;
+constexpr uintptr_t kItemDatabaseBase = 0x0AB83EC0;
+constexpr uint32_t kSlotPaint1 = 0xFDB508CB;
+constexpr uint32_t kSlotPaint2 = 0x96853611;
+constexpr uint32_t kSlotPaint3 = 0x5A3D8325;
+constexpr uint32_t kSlotPaintSecondary = 0x32A87BF6;
+constexpr uint32_t kTraitPaint = 0x03;
+constexpr uint64_t kGetSlotItem = 0x5F92584040AFFA8Bull;
+constexpr uint64_t kAddModItem = 0xF8D9720AB9633C40ull;
+constexpr uint64_t kRemoveModItem = 0xBAF45734DD937C4Eull;
+constexpr uint64_t kPaintRgb = 0xCC9674C536710C5Cull;
+constexpr uint64_t kItemSlot = 0xAC7E989CA0303B7Aull;
+
+struct PaintItem {
+    uint32_t hash = 0;
+    uint32_t slot = 0;
+    int r = 0, g = 0, b = 0;
+};
+
+std::vector<PaintItem> g_paints;
+bool g_paintsTried = false;
+std::unordered_map<uint64_t, std::string> g_painted;
+
+}  // namespace
 
 static void clearZoneCars(Zone& z) {
-    for (Vehicle car : z.cars) deleteVehicle(car);
+    for (Vehicle car : z.cars) {
+        g_painted.erase(car.a);
+        deleteVehicle(car);
+    }
     z.cars.clear();
+    g_painted.erase(z.bike.a);
     deleteVehicle(z.bike);
     z.bike = Vehicle{};
     z.carFixAt = 0;
@@ -36,20 +71,189 @@ static bool inWater(float x, float y, float ground) {
     return std::isfinite(wz[0]) && wz[0] > ground + 0.3f;
 }
 
-static bool roadNode(const Vector3& probe, Vector3* pos, float* heading) {
-    alignas(16) float p[8] = {};
-    alignas(16) float h[4] = {};
-    if (!PATHFIND::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING(probe, reinterpret_cast<uint64_t>(p), reinterpret_cast<uint64_t>(h),
-                                                        1, 3.f, FALSE))
-        return false;
-    if (!std::isfinite(p[0]) || !std::isfinite(p[1]) || !std::isfinite(p[2]) || !std::isfinite(h[0])) return false;
-    if (std::hypot(p[0], p[1]) < 1.f) return false;
-    *pos = vec(p[0], p[1], p[2]);
-    *heading = std::fabs(h[0]) > 6.3f ? h[0] : h[0] * 57.2957795f;
+static bool nodeIdOk(int id) {
+    return id > 0 && (uint32_t(id) & 0xFFFFu) != 0xFFFFu;
+}
+
+static bool ptrOk(uint64_t p) { return p >= 0x10000ull && (p >> 47) == 0; }
+
+static bool paintSlot(uint32_t slot) {
+    return slot == kSlotPaint1 || slot == kSlotPaint2 || slot == kSlotPaint3 || slot == kSlotPaintSecondary;
+}
+
+static bool paintTrait(const uint8_t* entry) {
+    uint32_t total = *reinterpret_cast<const uint32_t*>(entry + 0x2C);
+    uint32_t start = entry[0x70];
+    uint64_t table = *reinterpret_cast<const uint64_t*>(entry + 0x50);
+    if (!ptrOk(table) || total <= start || total - start > 64) return false;
+    uint32_t n = total - start;
+    uint32_t idOff = uint32_t(entry[0x71]) * 4u;
+    auto* ids = reinterpret_cast<const uint32_t*>(table + idOff);
+    for (uint32_t i = 0; i < n; ++i)
+        if (ids[i] == kTraitPaint) return true;
+    return false;
+}
+
+static bool collectPaintHashes(std::vector<uint32_t>* hashes, uint32_t* catCount) {
+    *catCount = 0;
+    hashes->clear();
+    auto* base = static_cast<uint8_t*>(getGameBase());
+    if (!base) return false;
+    uint64_t cat = *reinterpret_cast<uint64_t*>(base + kModItemCatalog);
+    uint64_t db = *reinterpret_cast<uint64_t*>(base + kItemDatabaseBase);
+    if (!ptrOk(cat) || !ptrOk(db)) return false;
+    uint32_t count = *reinterpret_cast<uint32_t*>(cat + 0x14);
+    uint64_t offsetsPtr = *reinterpret_cast<uint64_t*>(cat + 0x18);
+    *catCount = count;
+    if (!count || count > 131072 || !ptrOk(offsetsPtr)) return false;
+    auto* offsets = reinterpret_cast<uint32_t*>(offsetsPtr);
+    hashes->reserve(4096);
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t off = offsets[i];
+        if (!off) continue;
+        auto* entry = reinterpret_cast<uint8_t*>(db + off);
+        if (entry[0x19] != 1) continue;
+        uint32_t hash = *reinterpret_cast<uint32_t*>(entry + 0x20);
+        if (!hash) continue;
+        bool match = false;
+        uint64_t meta = *reinterpret_cast<uint64_t*>(entry + 0x10);
+        if (ptrOk(meta)) {
+            uint32_t slot = *reinterpret_cast<uint32_t*>(meta + 0x0C);
+            if (paintSlot(slot)) match = true;
+        }
+        if (!match) match = paintTrait(entry);
+        if (match) hashes->push_back(hash);
+    }
     return true;
 }
 
-static bool approvedGround(const Zone& z, float x, float y, float* ground) {
+static bool loadPaints() {
+    if (!g_paints.empty()) return true;
+    uint32_t version = getGameVersion();
+    std::vector<uint32_t> hashes;
+    uint32_t catCount = 0;
+    bool walked = collectPaintHashes(&hashes, &catCount);
+    if (!walked || hashes.empty()) {
+        if (!g_paintsTried)
+            logf("paint catalog walk failed version=%u base=%p count=%u matched=%d", version, getGameBase(),
+                 catCount, int(hashes.size()));
+        return false;
+    }
+    std::vector<PaintItem> found;
+    found.reserve(hashes.size());
+    int n1 = 0, n2 = 0, n3 = 0, nSec = 0;
+    for (uint32_t hash : hashes) {
+        alignas(16) int rgb[4] = {};
+        nativeInit(kPaintRgb);
+        nativePush64(hash);
+        nativePush64(reinterpret_cast<uint64_t>(&rgb[0]));
+        nativePush64(reinterpret_cast<uint64_t>(&rgb[1]));
+        nativePush64(reinterpret_cast<uint64_t>(&rgb[2]));
+        if ((nativeCall()[0] & 0xFFull) == 0) continue;
+        nativeInit(kItemSlot);
+        nativePush64(hash);
+        uint32_t slot = uint32_t(nativeCall()[0]);
+        if (!slot || slot == 0xFFFFFFFFu) continue;
+        auto clamp = [](int v) { return v < 0 ? 0 : (v > 255 ? 255 : v); };
+        found.push_back({hash, slot, clamp(rgb[0]), clamp(rgb[1]), clamp(rgb[2])});
+        if (slot == kSlotPaint1) ++n1;
+        else if (slot == kSlotPaint2) ++n2;
+        else if (slot == kSlotPaint3) ++n3;
+        else if (slot == kSlotPaintSecondary) ++nSec;
+    }
+    if (found.empty()) {
+        if (!g_paintsTried)
+            logf("paint catalog had %d candidates but no RGB paints", int(hashes.size()));
+        return false;
+    }
+    g_paints = std::move(found);
+    logf("loaded %d vehicle paints from %u catalog items (P1=%d P2=%d P3=%d SEC=%d)", int(g_paints.size()),
+         catCount, n1, n2, n3, nSec);
+    return true;
+}
+
+static uint32_t nearestPaint(uint32_t slot, const int color[3]) {
+    uint32_t best = 0;
+    int bestD = 0x7fffffff;
+    for (const PaintItem& p : g_paints) {
+        if (p.slot != slot) continue;
+        int dr = p.r - color[0], dg = p.g - color[1], db = p.b - color[2];
+        int d = dr * dr + dg * dg + db * db;
+        if (d < bestD) {
+            bestD = d;
+            best = p.hash;
+        }
+    }
+    return best;
+}
+
+static uint32_t readSlot(Vehicle car, uint32_t slot) {
+    nativeInit(kGetSlotItem);
+    nativePush64(car.a);
+    nativePush64(car.b);
+    nativePush64(slot);
+    return uint32_t(nativeCall()[0]);
+}
+
+static void addModItem(Vehicle car, uint32_t item) {
+    nativeInit(kAddModItem);
+    nativePush64(car.a);
+    nativePush64(car.b);
+    nativePush64(item);
+    nativePush64(0);
+    nativeCall();
+}
+
+static void fitPaint(Vehicle car, uint32_t slot, uint32_t item) {
+    if (!item) return;
+    uint32_t current = readSlot(car, slot);
+    if (current && current != slot && current != item) {
+        nativeInit(kRemoveModItem);
+        nativePush64(car.a);
+        nativePush64(car.b);
+        nativePush64(current);
+        nativeCall();
+    }
+    addModItem(car, item);
+    addVehiclePart(car, item);
+}
+
+static void paintGangCar(Vehicle car, const Zone& z) {
+    if (!exists(car)) return;
+    std::string owner = leadingGang(z);
+    auto it = g_gangs.find(owner);
+    if (it == g_gangs.end()) return;
+    if (!loadPaints()) {
+        g_paintsTried = true;
+        return;
+    }
+    std::string key = owner + (z.pulse ? ":war" : ":hold");
+    auto painted = g_painted.find(car.a);
+    if (painted != g_painted.end() && painted->second == key) return;
+    int color[3] = {it->second.color[0], it->second.color[1], it->second.color[2]};
+    if (z.pulse) {
+        color[0] = std::min(255, color[0] + 50);
+        color[1] = color[1] / 2;
+        color[2] = color[2] / 2;
+    }
+    uint32_t primary = nearestPaint(kSlotPaint1, color);
+    uint32_t secondarySlot = kSlotPaint2;
+    uint32_t secondary = nearestPaint(kSlotPaint2, color);
+    if (!secondary) {
+        secondarySlot = kSlotPaintSecondary;
+        secondary = nearestPaint(kSlotPaintSecondary, color);
+    }
+    uint32_t pearl = nearestPaint(kSlotPaint3, color);
+    fitPaint(car, kSlotPaint1, primary);
+    if (secondary) fitPaint(car, secondarySlot, secondary);
+    if (pearl) fitPaint(car, kSlotPaint3, pearl);
+    uint32_t now = readSlot(car, kSlotPaint1);
+    if (now == primary) g_painted[car.a] = key;
+    logf("%s painted a gang car %s %s %d,%d,%d item=%u slot=%u", z.id.c_str(), owner.c_str(),
+         z.pulse ? "war" : "hold", color[0], color[1], color[2], primary, now);
+}
+
+static bool approvedSpawnGround(const Zone& z, float x, float y, float* ground) {
     float street = z.parts[0].z;
     float high = 0.f, low = 0.f;
     bool gotHigh = groundZ(x, y, street + 40.f, &high);
@@ -77,38 +281,79 @@ static bool nearOtherCar(const Zone& z, float x, float y, Vehicle skip) {
     return false;
 }
 
-static bool findCarSpot(const Zone& z, int index, Vector3* pos, float* heading) {
+static bool spawnCoordsForNode(int nodeId, const Vector3& towards, Vector3* pos, float* heading) {
+    if (!nodeIdOk(nodeId)) return false;
+    alignas(16) float p[4] = {};
+    alignas(16) float h[4] = {};
+    PATHFIND::_GET_SPAWN_DATA_FOR_ROAD_NODE(nodeId, towards, reinterpret_cast<uint64_t>(p),
+                                           reinterpret_cast<uint64_t>(h));
+    if (!std::isfinite(p[0]) || !std::isfinite(p[1]) || !std::isfinite(p[2]) || !std::isfinite(h[0])) return false;
+    if (std::hypot(p[0], p[1]) < 1.f) return false;
+    *pos = vec(p[0], p[1], p[2]);
+    *heading = h[0];
+    return true;
+}
+
+static bool roadNode(const Vector3& probe, Vector3* pos, float* heading) {
+    alignas(16) float p[8] = {};
+    alignas(16) float h[4] = {};
+    if (!PATHFIND::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING(probe, reinterpret_cast<uint64_t>(p), reinterpret_cast<uint64_t>(h),
+                                                        1, 3.f, FALSE))
+        return false;
+    if (!std::isfinite(p[0]) || !std::isfinite(p[1]) || !std::isfinite(p[2]) || !std::isfinite(h[0])) return false;
+    if (std::hypot(p[0], p[1]) < 1.f) return false;
+    *pos = vec(p[0], p[1], p[2]);
+    *heading = h[0] * 57.2957795f;
+    return true;
+}
+
+static bool acceptRoadSpot(const Zone& z, const Vector3& road, float heading, Vehicle skip, Vector3* pos,
+                           float* face) {
     Vector3 center = zoneCenter(z);
-    for (int n = 0; n < 16; ++n) {
-        alignas(16) float p[8] = {};
-        alignas(16) float h[4] = {};
-        if (!PATHFIND::GET_NTH_CLOSEST_VEHICLE_NODE_ID_WITH_HEADING(center, n, reinterpret_cast<uint64_t>(p),
-                                                                  reinterpret_cast<uint64_t>(h), 1, 3.f, FALSE))
-            continue;
-        if (!std::isfinite(p[0]) || !std::isfinite(p[1]) || std::hypot(p[0], p[1]) < 1.f) continue;
-        if (dist2(p[0], p[1], center.x, center.y) > 90.f * 90.f) continue;
-        float gz = 0.f;
-        if (!approvedGround(z, p[0], p[1], &gz)) continue;
-        if (std::fabs(gz - p[2]) > 3.5f) continue;
-        if (nearOtherCar(z, p[0], p[1], Vehicle{})) continue;
-        *pos = vec(p[0], p[1], gz + 0.5f);
-        *heading = std::fabs(h[0]) > 6.3f ? h[0] : h[0] * 57.2957795f;
-        return true;
+    float reach = std::max(90.f, zoneRadius(z) + 12.f);
+    if (dist2(road.x, road.y, center.x, center.y) > reach * reach) return false;
+    float gz = 0.f;
+    if (!approvedSpawnGround(z, road.x, road.y, &gz)) return false;
+    if (std::fabs(gz - road.z) > 3.5f) return false;
+    if (nearOtherCar(z, road.x, road.y, skip)) return false;
+    *pos = vec(road.x, road.y, gz + 0.5f);
+    *face = heading;
+    return true;
+}
+
+static bool findCarSpot(const Zone& z, int index, Vector3* pos, float* heading) {
+    std::vector<Vector3> probes;
+    probes.push_back(zoneCenter(z));
+    for (const Part& part : z.parts) probes.push_back(vec(part.x, part.y, part.z));
+    int start = 1 + (index % 4);
+    for (const Vector3& probe : probes) {
+        for (int n = start; n < start + 16; ++n) {
+            alignas(16) float headingRad[4] = {};
+            alignas(16) int lanes[4] = {};
+            int nodeId = PATHFIND::GET_NTH_CLOSEST_VEHICLE_NODE_ID_WITH_HEADING(
+                probe, n, reinterpret_cast<uint64_t>(headingRad), reinterpret_cast<uint64_t>(lanes), 1, 3.f, FALSE);
+            Vector3 road;
+            float face = 0.f;
+            if (!spawnCoordsForNode(nodeId, probe, &road, &face)) {
+                if (!nodeIdOk(nodeId)) continue;
+                alignas(16) float p[4] = {};
+                PATHFIND::GET_VEHICLE_NODE_POSITION(nodeId, reinterpret_cast<uint64_t>(p));
+                if (!std::isfinite(p[0]) || !std::isfinite(p[1]) || std::hypot(p[0], p[1]) < 1.f) continue;
+                road = vec(p[0], p[1], p[2]);
+                face = headingRad[0] * 57.2957795f;
+            }
+            if (acceptRoadSpot(z, road, face, Vehicle{}, pos, heading)) return true;
+        }
     }
     for (int n = 0; n < 24; ++n) {
         float ang = float(index) * 1.256637f + float(n) * 0.5235988f;
         float dist = 12.f + float(n % 8) * 7.f;
+        Vector3 center = zoneCenter(z);
         Vector3 probe = vec(center.x + std::cos(ang) * dist, center.y + std::sin(ang) * dist, center.z);
         Vector3 road;
         float face = 0.f;
         if (!roadNode(probe, &road, &face)) continue;
-        if (dist2(road.x, road.y, center.x, center.y) > 90.f * 90.f) continue;
-        float gz = 0.f;
-        if (!approvedGround(z, road.x, road.y, &gz)) continue;
-        if (nearOtherCar(z, road.x, road.y, Vehicle{})) continue;
-        *pos = vec(road.x, road.y, gz + 0.5f);
-        *heading = face;
-        return true;
+        if (acceptRoadSpot(z, road, face, Vehicle{}, pos, heading)) return true;
     }
     return false;
 }
@@ -124,33 +369,43 @@ static bool randomRoadArea(const Zone& z, Vector3* pos, float* heading) {
         Vector3 road;
         float face = 0.f;
         if (!roadNode(probe, &road, &face)) continue;
-        float gz = 0.f;
-        if (!approvedGround(z, road.x, road.y, &gz)) continue;
-        if (nearOtherCar(z, road.x, road.y, Vehicle{})) continue;
-        *pos = vec(road.x, road.y, gz + 0.5f);
-        *heading = face;
-        return true;
+        if (acceptRoadSpot(z, road, face, Vehicle{}, pos, heading)) return true;
     }
     return false;
 }
 
-static bool carOnGround(const Zone& z, Vehicle car) {
+static bool localGround(float x, float y, float fromZ, float* ground) {
+    float gz = 0.f;
+    if (!groundZ(x, y, fromZ + 8.f, &gz) && !groundZ(x, y, fromZ + 40.f, &gz)) return false;
+    if (inWater(x, y, gz)) return false;
+    *ground = gz;
+    return true;
+}
+
+static bool carOnGround(Vehicle car) {
     if (!exists(car)) return false;
     Vector3 c = coords(car);
     float gz = 0.f;
-    if (!approvedGround(z, c.x, c.y, &gz)) return false;
+    if (!localGround(c.x, c.y, c.z, &gz)) return false;
     float above = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(car, FALSE);
     if (!std::isfinite(above) || above > 2.2f || above < -0.6f) return false;
     if (std::fabs(c.z - gz) > 2.8f) return false;
     return true;
 }
 
-static bool moveCar(const Zone& z, Vehicle car, const Vector3& pos, float heading) {
+static bool carBusy(Vehicle car) {
     if (!exists(car)) return false;
+    if (ENTITY::GET_ENTITY_SPEED(car) > 0.8f) return true;
+    Ped driver = VEHICLE::GET_DRIVER_OF_VEHICLE(car);
+    return driver.valid() && ENTITY::DOES_ENTITY_EXIST(driver);
+}
+
+static bool moveCar(Vehicle car, const Vector3& pos, float heading) {
+    if (!exists(car) || carBusy(car)) return false;
     ENTITY::SET_ENTITY_COORDS(car, pos, FALSE, FALSE, FALSE, TRUE, 0.f);
     ENTITY::SET_ENTITY_HEADING(car, heading);
     VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(car, TRUE, 0, FALSE);
-    return carOnGround(z, car);
+    return carOnGround(car);
 }
 
 static bool spawnOne(uint64_t model, uint64_t fallback, Vector3 pos, Ped* out) {
@@ -174,6 +429,11 @@ static bool placeCar(Zone& z, int index, const char* model, Vehicle* out, bool r
         logf("%s no road spot yet", z.id.c_str());
         return false;
     }
+    STREAMING::REQUEST_COLLISION_AT_COORD(pos);
+    if (!ENTITY::HAS_COLLISION_LOADED_AROUND_POSITION(pos)) {
+        logf("%s road collision is not loaded yet", z.id.c_str());
+        return false;
+    }
     Vehicle car;
     uint64_t key = modelKey(model);
     if (!spawnVehicle(key, pos, heading, &car) || !car.valid()) {
@@ -183,9 +443,9 @@ static bool placeCar(Zone& z, int index, const char* model, Vehicle* out, bool r
     ENTITY::SET_ENTITY_AS_MISSION_ENTITY(car, TRUE, TRUE);
     ENTITY::SET_ENTITY_VISIBLE(car, TRUE);
     VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(car, TRUE, 0, FALSE);
-    ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY(car, FALSE);
+    paintGangCar(car, z);
     *out = car;
-    if (carOnGround(z, car)) logf("%s car placed on ground", z.id.c_str());
+    if (carOnGround(car)) logf("%s car placed on road node", z.id.c_str());
     else logf("%s car is not on ground yet", z.id.c_str());
     return true;
 }
@@ -200,20 +460,25 @@ static void spawnZoneCars(Zone& z) {
             continue;
         }
         z.cars.push_back(car);
-        if (!carOnGround(z, car)) waiting = true;
+        if (!carOnGround(car)) waiting = true;
     }
     if (zoneBikeCount() > 0 && !exists(z.bike)) {
         Vehicle bike;
         if (placeCar(z, want + 1, "sanchez", &bike, false)) {
             z.bike = bike;
             logf("%s spawned a gang bike", z.id.c_str());
-            if (!carOnGround(z, z.bike)) waiting = true;
+            if (!carOnGround(z.bike)) waiting = true;
         } else {
             waiting = true;
         }
     }
     if (waiting) z.carFixAt = nowMs() + 3000;
     logf("%s has %d gang car(s) at respect %.0f", z.id.c_str(), int(z.cars.size()), g_respect);
+}
+
+static bool needsRoadFix(Vehicle car) {
+    if (!exists(car) || carBusy(car)) return false;
+    return !carOnGround(car);
 }
 
 static void fixZoneCars(Zone& z) {
@@ -227,12 +492,17 @@ static void fixZoneCars(Zone& z) {
     }
     if (int(z.cars.size()) < want) waiting = true;
     for (Vehicle car : z.cars) {
-        if (!carOnGround(z, car)) waiting = true;
+        if (needsRoadFix(car)) waiting = true;
     }
-    if (zoneBikeCount() > 0 && (!exists(z.bike) || !carOnGround(z, z.bike))) waiting = true;
+    if (zoneBikeCount() > 0 && (!exists(z.bike) || needsRoadFix(z.bike))) waiting = true;
     if (zoneBikeCount() == 0 && exists(z.bike)) {
         deleteVehicle(z.bike);
         z.bike = Vehicle{};
+    }
+    if (g_paints.empty()) loadPaints();
+    if (!g_paints.empty()) {
+        for (Vehicle car : z.cars) paintGangCar(car, z);
+        if (exists(z.bike)) paintGangCar(z.bike, z);
     }
     if (!waiting) {
         z.carFixAt = 0;
@@ -241,16 +511,17 @@ static void fixZoneCars(Zone& z) {
     if (z.carFixAt && nowMs() < z.carFixAt) return;
     z.carFixAt = nowMs() + 3000;
     for (int i = 0; i < int(z.cars.size()); ++i) {
-        if (carOnGround(z, z.cars[i])) continue;
+        if (!needsRoadFix(z.cars[i])) continue;
         Vector3 pos;
         float heading = 0.f;
         if (findCarSpot(z, i, &pos, &heading) || randomRoadArea(z, &pos, &heading)) {
-            if (moveCar(z, z.cars[i], pos, heading)) {
+            if (moveCar(z.cars[i], pos, heading)) {
                 logf("%s moved a gang car onto the road", z.id.c_str());
                 continue;
             }
         }
         Vehicle old = z.cars[i];
+        if (carBusy(old)) continue;
         deleteVehicle(old);
         if (exists(old)) {
             z.cars[i] = old;
@@ -266,11 +537,11 @@ static void fixZoneCars(Zone& z) {
         Vehicle car;
         if (placeCar(z, i, gangCar(i), &car, false)) z.cars.push_back(car);
     }
-    if (zoneBikeCount() > 0 && exists(z.bike) && !carOnGround(z, z.bike)) {
+    if (zoneBikeCount() > 0 && exists(z.bike) && needsRoadFix(z.bike)) {
         Vector3 pos;
         float heading = 0.f;
         if ((findCarSpot(z, want + 1, &pos, &heading) || randomRoadArea(z, &pos, &heading)) &&
-            moveCar(z, z.bike, pos, heading)) {
+            moveCar(z.bike, pos, heading)) {
             logf("%s moved the gang bike onto the road", z.id.c_str());
         }
     } else if (zoneBikeCount() > 0 && !exists(z.bike)) {
@@ -284,12 +555,13 @@ static void fixZoneCars(Zone& z) {
 
 void spawnAmbient(Zone& z) {
     if (z.spawned || strengthSum(z) < g_bal.gangAreaMin) return;
-    std::string owner = dominant(z);
+    std::string owner = leadingGang(z);
     auto it = g_gangs.find(owner);
     if (it == g_gangs.end()) return;
     const Gang& gang = it->second;
     const Part& anchor = z.parts[0];
     bool hostile = owner != g_cfg.playerGang;
+    z.heldBy = owner;
     int tier = respectTier();
     for (int i = 0; i < z.defenders; ++i) {
         auto off = g_cfg.spawnOffsets[i % g_cfg.spawnOffsets.size()];
@@ -350,10 +622,14 @@ void releaseWave() {
 
 void tickPop(const Vector3& pos) {
     int tier = respectTier();
+    bool anySpawned = false;
+    for (const Zone& z : g_zones)
+        if (z.spawned) anySpawned = true;
+    if (!anySpawned) g_painted.clear();
     for (Zone& z : g_zones) {
         const Part& anchor = z.parts[0];
         float d2 = dist2(pos.x, pos.y, anchor.x, anchor.y);
-        if (z.spawned && z.armedTier != tier) clearZonePeds(z);
+        if (z.spawned && (z.armedTier != tier || z.heldBy != leadingGang(z))) clearZonePeds(z);
         if (d2 <= g_cfg.spawnRange * g_cfg.spawnRange) spawnAmbient(z);
         else if (z.spawned && d2 > g_cfg.despawnRange * g_cfg.despawnRange) clearZonePeds(z);
         if (z.spawned) fixZoneCars(z);

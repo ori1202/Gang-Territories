@@ -92,6 +92,7 @@ struct Zone {
     Vehicle bike;
     int armedTier = -1;
     uint64_t carFixAt = 0;
+    std::string heldBy;
 };
 
 struct Config {
@@ -159,6 +160,7 @@ int playerStrength(const Zone& z);
 int enemyStrength(const Zone& z);
 bool playerControls(const Zone& z);
 std::string dominant(const Zone& z);
+std::string leadingGang(const Zone& z);
 std::string strongestRival(const Zone& z);
 int zonesHeld(const std::string& gang);
 int clampByte(int n);

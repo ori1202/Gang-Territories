@@ -38,6 +38,18 @@ std::string dominant(const Zone& z) {
     return ties == 1 ? best : "";
 }
 
+std::string leadingGang(const Zone& z) {
+    std::string best;
+    int top = 0;
+    for (const auto& [id, value] : z.strength) {
+        if (value > top) {
+            best = id;
+            top = value;
+        }
+    }
+    return best;
+}
+
 std::string strongestRival(const Zone& z) {
     std::string best;
     int top = 0;

@@ -28,7 +28,7 @@ Ped models are the game's model names, such as `g_m_m_san4san_00` and `g_m_y_ptt
 
 ## Zones
 
-A zone has an id, a display name, defenders, starting strength, and one or more rotated boxes. The boxes are the territory volume. The map marker is a circle around that volume.
+A zone has an id, a display name, defenders, starting strength, and one or more rotated boxes. The boxes are the territory volume. The map draws that volume as a polygon with a gang badge.
 
 | Id | Name | Start owner | Start strength |
 |---|---|---|---|

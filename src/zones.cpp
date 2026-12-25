@@ -22,7 +22,7 @@ bool contains(const Zone& z, const Vector3& p) {
 bool inFight(const Zone& z, const Vector3& p) {
     if (contains(z, p)) return true;
     for (const Part& part : z.parts) {
-        float reach = std::max(part.sx, part.sy) * 0.5f + LEAVE_PAD;
+        float reach = std::max(part.sx, part.sy) * 0.5f + g_bal.leavePad;
         if (dist2(p.x, p.y, part.x, part.y) <= reach * reach) return true;
     }
     return false;

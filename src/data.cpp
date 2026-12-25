@@ -29,10 +29,16 @@ bool loadData() {
     g_cfg.spawnRange = float(cfg->num("spawn_range", 220));
     g_cfg.despawnRange = float(cfg->num("despawn_range", 280));
     g_cfg.neighborDist = float(cfg->num("neighbor_dist", 80));
-    g_cfg.attackMinMs = float(cfg->num("attack_min_ms", 648000));
-    g_cfg.attackMaxMs = float(cfg->num("attack_max_ms", 1620000));
-    g_cfg.incomeEvery = float(cfg->num("income_every_s", 60));
+    g_cfg.attackMinMs = float(cfg->num("attack_min_ms", 90000));
+    g_cfg.attackMaxMs = float(cfg->num("attack_max_ms", 180000));
+    g_cfg.incomeEvery = float(cfg->num("income_every_s", 20));
     g_cfg.incomeBase = int(cfg->num("income_base", 50));
+    g_bal.spawnRange = g_cfg.spawnRange;
+    g_bal.despawnRange = g_cfg.despawnRange;
+    g_bal.attackMinMs = g_cfg.attackMinMs;
+    g_bal.attackMaxMs = g_cfg.attackMaxMs;
+    g_bal.incomeEvery = g_cfg.incomeEvery;
+    g_bal.incomeBase = g_cfg.incomeBase;
     if (const Json* offs = cfg->get("spawn_offsets")) {
         for (const Json& o : offs->a)
             g_cfg.spawnOffsets.push_back({float(o.num("dx")), float(o.num("dy"))});
@@ -91,6 +97,7 @@ bool loadData() {
         z.name = node.str("name", z.id.c_str());
         z.warEligible = node.flag("war_eligible", true);
         z.defenders = std::max(1, int(node.num("defenders", 3)));
+        g_bal.defenders = z.defenders;
         for (const auto& [id, gang] : g_gangs) z.strength[id] = 0;
         if (const Json* st = node.get("strength")) {
             for (const auto& [id, value] : st->o) {
@@ -118,6 +125,7 @@ void loadSave() {
     Json save;
     if (text.empty() || !jsonParse(text, save)) return;
     g_respect = float(save.num("respect"));
+    if (g_respect < g_bal.startRespect) g_respect = g_bal.startRespect;
     g_cash = int(save.num("cash"));
     g_territoryPct = float(save.num("territory_pct"));
     if (save.get("next_attack_ms")) g_nextAttackMs = float(save.num("next_attack_ms"));

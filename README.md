@@ -60,7 +60,7 @@ Police stay out of a gang fight. Loading a saved game puts the zones, badges, an
 
 ## What you can do
 
-- See each Key Lento zone on the map as a circle with a gang badge.
+- See each Key Lento zone on the map as a polygon with a gang badge.
 - Check who owns a zone and how strong each gang is.
 - Recruit San4San members by walking up to them on owned turf, once respect is high enough.
 - Horn a vehicle near San4San members to fill the car with crew.

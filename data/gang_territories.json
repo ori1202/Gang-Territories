@@ -16,9 +16,9 @@
     "rel_ignore": "IGNORE",
     "rel_like": "LIKE",
     "neighbor_dist": 80.0,
-    "attack_min_ms": 648000,
-    "attack_max_ms": 1620000,
-    "income_every_s": 60.0,
+    "attack_min_ms": 90000,
+    "attack_max_ms": 180000,
+    "income_every_s": 20.0,
     "income_base": 50,
     "probe_offsets": [
       { "dx": 0.0, "dy": 0.0 },

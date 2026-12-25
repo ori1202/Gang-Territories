@@ -19,6 +19,13 @@ static void mainFiber() {
         if (!player.valid()) continue;
         Vector3 pos = coords(player);
         if (pos.x == 0 && pos.y == 0 && pos.z == 0) continue;
+        if (worldBusy()) continue;
+
+        static int lastTimer = 0;
+        int timer = MISC::GET_GAME_TIMER();
+        if (g_ready && lastTimer && timer + 1000 < lastTimer) forgetWorld();
+        lastTimer = timer;
+        if (worldLost()) forgetWorld();
 
         if (!g_ready) {
             logf("player at (%.1f, %.1f, %.1f)", pos.x, pos.y, pos.z);
@@ -34,7 +41,7 @@ static void mainFiber() {
         }
 
         int current = smallestZone(pos);
-        g_provocation = std::max(0.f, g_provocation - (dt * 1000.f) / PROVOKE_DECAY_MS);
+        g_provocation = std::max(0.f, g_provocation - (dt * 1000.f) / g_bal.provokeDecayMs);
         scanKills(player, current);
         if (g_cfg.gangsActive) {
             tickOffense(player, pos, dt * 1000.f);
@@ -42,9 +49,16 @@ static void mainFiber() {
         }
         tickPop(pos);
         tickRecruit(player, current);
+        tickCombat(player, current);
+        tickPolice(player, current);
         setupMapLooks();
         refreshMaps();
+        tickEnemyMarks();
         drawHud(current);
+#ifdef GT_DEV
+        tickDebug();
+        tickMapProbe();
+#endif
         tickIncome(dt);
 
         g_checkAccum += dt;
@@ -61,7 +75,6 @@ static void mainFiber() {
                     logf("left %s", z.id.c_str());
                 }
             }
-            tickCombat(player, current);
         }
 
         g_saveAccum += dt;
@@ -83,7 +96,14 @@ static void startPlugin() {
     g_log = _wfopen((g_dir + L"\\GangTerritories.log").c_str(), L"w");
     logf("Gang Territories C++ loaded");
     if (loadData()) {
+        applyBalance();
+        g_respect = g_bal.startRespect;
         loadSave();
+#ifdef GT_DEV
+        loadBalance();
+        applyBalance();
+        logf("dev build: F3 opens the balance window");
+#endif
         scriptRegister(g_module, mainFiber);
     }
 }

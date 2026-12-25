@@ -23,4 +23,4 @@ The running mod is the C++ ViceHook plugin in `src/`.
 | Chuck's Tackle | PTT Youngin$ |
 | Key Lento Waterfront | Kingfishers |
 
-The map draws each zone as a circle with a gang badge. The panel on the left shows the owner and the strength numbers.
+The map draws each zone as a polygon with a gang badge. The panel on the left shows the owner and the strength numbers.

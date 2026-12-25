@@ -34,8 +34,7 @@ void logColor(const Zone& z) {
 static const char* ownerCircle(const std::string& owner, bool pulse) {
     if (pulse) return "blip_style_objective";
     if (owner == g_cfg.playerGang) return "blip_style_companion";
-    auto it = g_gangs.find(owner);
-    if (it != g_gangs.end() && !it->second.circle.empty()) return it->second.circle.c_str();
+    if (!owner.empty() && owner != g_cfg.playerGang) return "blip_style_objective";
     return "blip_style_store";
 }
 
@@ -167,22 +166,65 @@ void setupMapLooks() {
     }
 }
 
+static const char* ownerFill(const std::string& owner, bool pulse) {
+    if (pulse) return "BLIP_STYLE_WANTED_RADIUS";
+    if (owner == g_cfg.playerGang) return "blip_style_companion";
+    if (!owner.empty()) return "blip_style_area";
+    return "blip_style_area";
+}
+
+static void ensureZoneVolume(Zone& z) {
+    if (z.volume) return;
+    std::vector<int> boxes;
+    for (const Part& part : z.parts) {
+        int vol = VOLUME::_CREATE_VOLUME_BY_HASH(
+            joaat("volBox"), vec(part.x, part.y, part.z), vec(0, 0, part.rot), vec(part.sx, part.sy, part.sz));
+        if (vol && vol != -1) {
+            boxes.push_back(vol);
+            g_volumes.push_back(vol);
+        }
+    }
+    if (boxes.empty()) return;
+    int drawn = boxes[0];
+    if (boxes.size() > 1) {
+        int agg = VOLUME::CREATE_VOLUME_AGGREGATE();
+        if (agg && agg != -1) {
+            g_volumes.push_back(agg);
+            for (int vol : boxes) VOLUME::_ADD_BOUNDS_TO_AGGREGATE_VOLUME(agg, vol);
+            drawn = agg;
+        }
+    }
+    z.volume = drawn;
+}
+
 void showZone(Zone& z) {
     std::string owner = dominant(z);
     std::string key = owner + (z.pulse ? ":war" : ":hold");
-    if (z.shown == key && z.blip) return;
+    if (z.shown == key && z.blip && HUD::DOES_BLIP_EXIST(z.blip)) return;
     removeBlip(z.blip);
     removeBlip(z.badge);
+    ensureZoneVolume(z);
     Vector3 center = zoneCenter(z);
-    float radius = zoneRadius(z);
-    z.blip = MAP::BLIP_ADD_FOR_RADIUS(joaat(ownerCircle(owner, z.pulse)), center, radius, FALSE);
+    const char* fill = ownerFill(owner, z.pulse);
+    if (z.volume) z.blip = MAP::_BLIP_ADD_FOR_VOLUME(joaat(fill), z.volume, FALSE);
+    // Area and wanted fills carry the default blip_code_level icon at the zone
+    // center. Companion does not show that extra mark. Replace the volume icon
+    // so the polygon fill stays and the gang badge is the only center mark.
+    if (z.blip && std::strcmp(fill, "blip_style_companion") != 0)
+        HUD::SET_BLIP_SPRITE(z.blip, joaat("blip_null"), FALSE);
+    // Area, companion, wanted, and safehouse styles are range Always, so an
+    // off-view zone still draws the guiding arrow that belongs to the blip.
+    if (z.blip) MAP::BLIP_ADD_MODIFIER(z.blip, joaat("blip_modifier_short_range"));
     uint32_t badge = 0;
     if (z.pulse) badge = g_badgeStyle["WAR"];
     else if (g_badgeStyle.count(owner)) badge = g_badgeStyle[owner];
-    if (badge) z.badge = MAP::BLIP_ADD_FOR_COORDS(badge, center);
+    if (badge) {
+        z.badge = MAP::BLIP_ADD_FOR_COORDS(badge, center);
+        if (z.badge) MAP::BLIP_ADD_MODIFIER(z.badge, joaat("blip_modifier_short_range"));
+    }
     z.shown = key;
-    logf("map %s owner=%s circle=%s radius=%.0f blip=%d badge=%d", z.id.c_str(),
-         owner.empty() ? "NONE" : owner.c_str(), ownerCircle(owner, z.pulse), radius, z.blip, z.badge);
+    logf("map %s owner=%s polygon=%s vol=%d blip=%d badge=%d", z.id.c_str(),
+         owner.empty() ? "NONE" : owner.c_str(), fill, z.volume, z.blip, z.badge);
 }
 
 void refreshMaps() {
@@ -208,7 +250,10 @@ void drawHud(int here) {
         int wave = g_offense == Offense::Wave1 || g_offense == Offense::Pre1 ? 1
                  : g_offense == Offense::Wave2 || g_offense == Offense::Pre2 ? 2 : 3;
         snprintf(a, sizeof(a), "%s vs %s", z.name.c_str(), gangLabel(g_attacker).c_str());
-        if (g_leaveMs > 0) snprintf(b, sizeof(b), "Back into the turf! %.0f s", std::max(0.f, (LEAVE_FAIL_MS - g_leaveMs) / 1000.f));
+        if (g_offense == Offense::Claim)
+            snprintf(b, sizeof(b), "Stay here %.0f s until it is yours", std::max(0.f, g_claimMs / 1000.f));
+        else if (g_leaveMs > 0)
+            snprintf(b, sizeof(b), "Back in %.0f s or reputation drops", std::max(0.f, (g_bal.leaveFailMs - g_leaveMs) / 1000.f));
         else snprintf(b, sizeof(b), "Wave %d/3  |  %d left  |  %s %d  enemy %d", wave, int(g_wave.size()),
                       gangLabel(g_cfg.playerGang).c_str(), playerStrength(z), enemyStrength(z));
         drawPanel("GANG WAR", a, b, 0xFF4747FF);
@@ -217,8 +262,9 @@ void drawHud(int here) {
     if (g_defense != Defense::None && g_fight >= 0) {
         const Zone& z = g_zones[g_fight];
         snprintf(a, sizeof(a), "%s is attacking %s", gangLabel(g_attacker).c_str(), z.name.c_str());
-        if (g_defense == Defense::Notified) snprintf(b, sizeof(b), "Get there in %.0f s", std::max(0.f, g_fightTimerMs / 1000.f));
-        else snprintf(b, sizeof(b), "%d attackers left", int(g_wave.size()));
+        if (g_defense == Defense::Notified)
+            snprintf(b, sizeof(b), "Get there in %.0f s or lose reputation", std::max(0.f, g_fightTimerMs / 1000.f));
+        else snprintf(b, sizeof(b), "%d attackers left  |  %.0f s left", int(g_wave.size()), std::max(0.f, g_fightTimerMs / 1000.f));
         drawPanel("UNDER ATTACK", a, b, 0xFF4747FF);
         return;
     }
@@ -276,14 +322,19 @@ void drawZones() {
             }
         }
         z.volume = drawn;
+        z.shown.clear();
         showZone(z);
         logColor(z);
     }
 }
 
 void cleanupWorld() {
+    clearEnemyMarks();
     for (Ped p : g_wave) deletePed(p);
     g_wave.clear();
+    for (Ped p : g_recruits) deletePed(p);
+    g_recruits.clear();
+    resetCrew();
     for (Zone& z : g_zones) {
         clearZonePeds(z);
         removeBlip(z.blip);
@@ -292,4 +343,109 @@ void cleanupWorld() {
     for (int vol : g_volumes) VOLUME::DELETE_VOLUME(vol);
     g_volumes.clear();
     holdPolice(false);
+}
+
+bool worldBusy() {
+    return CAM::IS_SCREEN_FADED_OUT() || DLC::GET_IS_LOADING_SCREEN_ACTIVE();
+}
+
+bool worldLost() {
+    if (!g_ready || g_zones.empty()) return false;
+    for (const Zone& z : g_zones) {
+        if (z.blip && HUD::DOES_BLIP_EXIST(z.blip)) return false;
+    }
+    return g_zones[0].blip != 0;
+}
+
+static std::map<uint64_t, int> g_enemyBlips;
+
+static uint64_t pedKey(Ped p) { return p.a ^ (p.b << 1); }
+
+static int addEnemyBlip(Ped p) {
+    int b = MAP::BLIP_ADD_FOR_COORDS(joaat("blip_style_heat_vehicle"), coords(p));
+    if (!b || b == -1) return 0;
+    int attached = vh::invoke<int>(0x62918CED7CBC0752ull, b, p, int(0x48C76438u), 0, TRUE);
+    if (attached != 0 && attached != -1) b = attached;
+    HUD::SET_BLIP_SPRITE(b, joaat("blip_npc"), FALSE);
+    HUD::SET_BLIP_SCALE(b, 0.8f);
+    return b;
+}
+
+void dropEnemyMark(Ped p) {
+    uint64_t key = pedKey(p);
+    auto it = g_enemyBlips.find(key);
+    if (it == g_enemyBlips.end()) return;
+    removeBlip(it->second);
+    g_enemyBlips.erase(it);
+}
+
+void clearEnemyMarks() {
+    for (auto& [key, blip] : g_enemyBlips) removeBlip(blip);
+    g_enemyBlips.clear();
+}
+
+static void markEnemy(Ped p) {
+    if (killed(p)) {
+        dropEnemyMark(p);
+        return;
+    }
+    uint64_t key = pedKey(p);
+    int& blip = g_enemyBlips[key];
+    if (blip && HUD::DOES_BLIP_EXIST(blip)) return;
+    blip = addEnemyBlip(p);
+}
+
+void tickEnemyMarks() {
+    std::map<uint64_t, bool> live;
+    auto consider = [&](Ped p) {
+        if (killed(p)) return;
+        live[pedKey(p)] = true;
+        markEnemy(p);
+    };
+    for (const Zone& z : g_zones) {
+        std::string owner = dominant(z);
+        if (owner.empty() || owner == g_cfg.playerGang) continue;
+        for (Ped p : z.peds) consider(p);
+    }
+    for (Ped p : g_wave) consider(p);
+    for (auto it = g_enemyBlips.begin(); it != g_enemyBlips.end();) {
+        if (live.count(it->first)) {
+            ++it;
+            continue;
+        }
+        removeBlip(it->second);
+        it = g_enemyBlips.erase(it);
+    }
+}
+
+void forgetWorld() {
+#ifdef GT_DEV
+    clearMapProbe();
+#endif
+    clearEnemyMarks();
+    g_wave.clear();
+    g_recruits.clear();
+    resetCrew();
+    g_volumes.clear();
+    for (Zone& z : g_zones) {
+        z.peds.clear();
+        z.cars.clear();
+        z.bike = Vehicle{};
+        z.spawned = false;
+        z.armedTier = -1;
+        z.carFixAt = 0;
+        z.blip = 0;
+        z.badge = 0;
+        z.volume = 0;
+        z.shown.clear();
+        z.active = false;
+        z.pulse = false;
+    }
+    g_offense = Offense::None;
+    g_defense = Defense::None;
+    g_fight = -1;
+    g_attacker.clear();
+    g_savedWanted = -1;
+    g_ready = false;
+    logf("save loaded, gang territories will start again");
 }

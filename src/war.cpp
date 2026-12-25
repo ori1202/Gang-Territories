@@ -11,7 +11,7 @@ static void endOffense(bool won) {
         logColor(g_zones[g_fight]);
     }
     if (won) {
-        g_respect += RESPECT_WIN;
+        g_respect += float(g_bal.respectWin);
         g_nextAttackMs = std::min(g_nextAttackMs - 240000.f, 30000.f);
         logf("territory is yours");
         showNotification("Territory is yours");
@@ -24,6 +24,7 @@ static void endOffense(bool won) {
     g_attacker.clear();
     g_leaveMs = 0;
     g_leaveWarned = false;
+    g_claimMs = 0;
     g_dirty = true;
     recompute();
 }
@@ -46,7 +47,7 @@ static void startOffense(int zoneIndex) {
     g_attacker = gang1;
     g_provocation = 0;
     g_offense = Offense::Pre1;
-    g_waveWait = WAVE_GAP_MS;
+    g_waveWait = g_bal.waveGapMs;
     g_leaveMs = 0;
     g_leaveWarned = false;
     z.pulse = true;
@@ -62,7 +63,7 @@ static void noteKill(const std::string& gang, int current) {
     if (current >= 0 && strengthOf(g_zones[current], gang) == 0) return;
     g_provocation += 1.f;
     logf("provocation %.1f after %s kill", g_provocation, gang.c_str());
-    if (g_offense == Offense::None && g_provocation > PROVOKE_START) startOffense(current);
+    if (g_offense == Offense::None && g_provocation > g_bal.provokeStart) startOffense(current);
 }
 
 void scanKills(Ped player, int current) {
@@ -74,7 +75,18 @@ void scanKills(Ped player, int current) {
             if (exists(p) && ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY(p, player, TRUE, TRUE)) g_hurt[key] = owner;
             if (killed(p)) {
                 g_counted[key] = true;
-                if (g_hurt.count(key)) noteKill(g_hurt[key], current);
+                if (g_hurt.count(key)) {
+                    std::string gang = g_hurt[key];
+                    noteKill(gang, current);
+                    if (!gang.empty() && gang != g_cfg.playerGang) {
+                        z.strength[gang] = clampByte(strengthOf(z, gang) - g_bal.killStrength);
+                        g_dirty = true;
+                        recompute();
+                        z.shown.clear();
+                        showZone(z);
+                        logf("%s strength now %d after a kill", gang.c_str(), strengthOf(z, gang));
+                    }
+                }
             }
         }
     }
@@ -90,7 +102,7 @@ static int livingWave(Ped player, int* nearOut) {
         }
         ++living;
         Vector3 c = coords(g_wave[i]);
-        if (dist2(c.x, c.y, pc.x, pc.y) <= WAVE_NEAR * WAVE_NEAR) ++nearCount;
+        if (dist2(c.x, c.y, pc.x, pc.y) <= g_bal.waveNear * g_bal.waveNear) ++nearCount;
     }
     if (nearOut) *nearOut = nearCount;
     return living;
@@ -99,7 +111,7 @@ static int livingWave(Ped player, int* nearOut) {
 static bool waveOvercome(Ped player) {
     int nearCount = 0;
     int living = livingWave(player, &nearCount);
-    return living <= WAVE_IGNORE && nearCount == 0;
+    return living <= g_bal.waveIgnore && nearCount == 0;
 }
 
 void tickOffense(Ped player, const Vector3& pos, float dtMs) {
@@ -111,12 +123,12 @@ void tickOffense(Ped player, const Vector3& pos, float dtMs) {
     }
     if (g_fight >= 0 && !inFight(g_zones[g_fight], pos)) {
         g_leaveMs += dtMs;
-        if (!g_leaveWarned && g_leaveMs >= LEAVE_WARN_MS) {
+        if (!g_leaveWarned && g_leaveMs >= g_bal.leaveWarnMs) {
             g_leaveWarned = true;
             logf("return to the fight or the war fails");
             showNotification("Return to the fight");
         }
-        if (g_leaveMs >= LEAVE_FAIL_MS) {
+        if (g_leaveMs >= g_bal.leaveFailMs) {
             endOffense(false);
             return;
         }
@@ -138,7 +150,7 @@ void tickOffense(Ped player, const Vector3& pos, float dtMs) {
     if (!waveOvercome(player) || g_fight < 0) return;
     Zone& z = g_zones[g_fight];
     if (g_offense == Offense::Wave1 || g_offense == Offense::Wave2) {
-        int left = playerGain(z, 0.3f);
+        int left = playerGain(z, g_bal.waveTake);
         g_dirty = true;
         logf("wave taken, enemy strength left %d %s %d", left, g_cfg.playerGang.c_str(), playerStrength(z));
         logColor(z);
@@ -148,14 +160,24 @@ void tickOffense(Ped player, const Vector3& pos, float dtMs) {
             endOffense(true);
             return;
         }
-        g_waveWait = WAVE_GAP_MS;
+        g_waveWait = g_bal.waveGapMs;
         g_offense = g_offense == Offense::Wave1 ? Offense::Pre2 : Offense::Pre3;
         return;
     }
     if (g_offense == Offense::Wave3) {
         playerGain(z, 1.f);
         g_dirty = true;
-        endOffense(true);
+        g_offense = Offense::Claim;
+        g_claimMs = g_bal.claimHoldMs;
+        logf("hold %s for %.0f s to take it", z.id.c_str(), g_claimMs / 1000.f);
+        showNotification("Hold the turf");
+        return;
+    }
+    if (g_offense == Offense::Claim) {
+        if (g_fight < 0) return;
+        if (!inFight(g_zones[g_fight], pos)) return;
+        g_claimMs -= dtMs;
+        if (g_claimMs <= 0.f) endOffense(true);
     }
 }
 
@@ -182,14 +204,14 @@ static void startDefense(const Vector3& pos) {
     g_nextAttackMs = dist(g_rng);
     int enemy = -1, grove = -1;
     for (int i = 0; i < int(g_zones.size()); ++i) {
-        if (g_zones[i].warEligible && enemyStrength(g_zones[i]) >= ENEMY_ATTACK_MIN) {
+        if (g_zones[i].warEligible && enemyStrength(g_zones[i]) >= g_bal.enemyAttackMin) {
             enemy = i;
             break;
         }
     }
     if (enemy < 0) return;
     for (int i = 0; i < int(g_zones.size()); ++i) {
-        if (g_zones[i].warEligible && playerStrength(g_zones[i]) >= PLAYER_NEIGHBOR_MIN &&
+        if (g_zones[i].warEligible && playerStrength(g_zones[i]) >= g_bal.playerNeighborMin &&
             zoneGap(g_zones[i], g_zones[enemy]) < g_cfg.neighborDist) {
             grove = i;
             break;
@@ -223,11 +245,11 @@ void tickDefense(Ped player, const Vector3& pos, float dtMs) {
     }
     const Part& anchor = g_zones[g_fight].parts[0];
     if (g_defense == Defense::Notified) {
-        if (dist2(pos.x, pos.y, anchor.x, anchor.y) > DEFEND_ARRIVE * DEFEND_ARRIVE) {
+        if (dist2(pos.x, pos.y, anchor.x, anchor.y) > g_bal.defendArrive * g_bal.defendArrive) {
             g_fightTimerMs -= dtMs;
             if (g_fightTimerMs < 0) {
-                enemyGain(g_zones[g_fight], g_attacker, DEFEND_GAIN);
-                g_respect = std::max(0.f, g_respect - RESPECT_LOSE_DEFENSE);
+                enemyGain(g_zones[g_fight], g_attacker, g_bal.defendGain);
+                g_respect = std::max(0.f, g_respect - float(g_bal.respectLoseDefense));
                 logf("defense failed, turf lost");
                 endDefense(false);
             }
@@ -243,7 +265,7 @@ void tickDefense(Ped player, const Vector3& pos, float dtMs) {
     if (killed(player) || g_fightTimerMs < 0) {
         int living = livingWave(player, nullptr);
         enemyGain(g_zones[g_fight], g_attacker, 3 * living);
-        g_respect = std::max(0.f, g_respect - RESPECT_LOSE_DEFENSE);
+        g_respect = std::max(0.f, g_respect - float(g_bal.respectLoseDefense));
         endDefense(false);
         return;
     }

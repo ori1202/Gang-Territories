@@ -28,4 +28,4 @@ Restart the game after replacing the plugin. A running game keeps the plugin tha
 | `plugins/GangTerritories.log` | Plugin log |
 | `plugins/GangTerritories/save.json` | Cash, respect, and zone strength |
 
-Loading a saved game rebuilds the zones, map circles, and badges. Loading an older save that still uses Grove, Ballas, and Vagos leaves the new starting strengths in place.
+Loading a saved game rebuilds the zones, map polygons, and badges. Loading an older save that still uses Grove, Ballas, and Vagos leaves the new starting strengths in place.

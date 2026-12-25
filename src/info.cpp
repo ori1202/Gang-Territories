@@ -63,7 +63,7 @@ int playerGain(Zone& z, float removeMult) {
         if (id == g_cfg.playerGang) continue;
         int old = value;
         int kept = int(std::floor((1.f - removeMult) * old));
-        if (kept < STRENGTH_SNAP) kept = 0;
+        if (kept < g_bal.strengthSnap) kept = 0;
         value = kept;
         gained += old - kept;
         enemyLeft += kept;
@@ -79,7 +79,7 @@ void enemyGain(Zone& z, const std::string& gang, int amount) {
 
 void defendSuccess(Zone& z) {
     int mine = playerStrength(z);
-    if (mine < PLAYER_CAP) z.strength[g_cfg.playerGang] = std::min(PLAYER_CAP, mine + DEFEND_SUCCESS);
+    if (mine < g_bal.playerCap) z.strength[g_cfg.playerGang] = std::min(g_bal.playerCap, mine + g_bal.defendSuccess);
 }
 
 void recompute() {
@@ -129,4 +129,32 @@ uint32_t waveWeapon(int ferocity, int index) {
 uint32_t defendWeapon(int index) {
     static const uint32_t guns[] = {0x63701876, 0x9B877501, 0xF6A49C8C, 0x42A2194A};
     return guns[index % 4];
+}
+
+int respectTier() {
+    if (g_respect >= 80.f) return 4;
+    if (g_respect >= 60.f) return 3;
+    if (g_respect >= 40.f) return 2;
+    if (g_respect >= 20.f) return 1;
+    return 0;
+}
+
+int zoneCarCount() {
+    return 1 + respectTier();
+}
+
+int zoneBikeCount() {
+    return g_respect >= 20.f ? 1 : 0;
+}
+
+uint32_t respectWeapon(int index) {
+    static const uint32_t guns[][2] = {
+        {0xA0F6D6A7, 0x63701876},
+        {0x63701876, 0xF6A49C8C},
+        {0xF6A49C8C, 0x9B877501},
+        {0x9B877501, 0x42A2194A},
+        {0x42A2194A, 0x298D4E30},
+    };
+    int tier = respectTier();
+    return guns[tier][index % 2];
 }

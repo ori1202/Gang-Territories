@@ -12,6 +12,8 @@ The live mod is a ViceHook plugin, `GangTerritories.asi`.
 
 Wiki: [https://github.com/ori1202/Gang-Territories/wiki](https://github.com/ori1202/Gang-Territories/wiki)
 
+Changes: [CHANGELOG.md](CHANGELOG.md)
+
 ## Requirements
 
 - GTA VI 1.0.2.1
@@ -95,3 +97,4 @@ Longer notes are in the [GitHub wiki](https://github.com/ori1202/Gang-Territorie
 | `build.sh` | Plugin build |
 | `third_party/` | ViceHook SDK and VISE headers |
 | `wiki/` | Wiki pages |
+| `CHANGELOG.md` | Release notes |

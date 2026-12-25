@@ -1,0 +1,36 @@
+# Changelog
+
+Gang Territories is still a beta. Each release is a GitHub prerelease.
+
+## v0.3.0 — 2026-12-26
+
+- Gang wars start after three kills of rival members who are on foot, within five minutes, in that enemy zone. The player can be on foot or in a car. Patrol crews do not count.
+- A war has three waves of 8, 10, and 12 members. The zone changes hands only after the third wave.
+- Wave weapons follow the turf's defense: light, moderate, or heavy. Heavier turf draws more map layers.
+- Waves try to spawn out of view. A stranded enemy can regroup on the street. Downed enemies leave the remaining count.
+- Gang members spawn on the street near the player's height, not on roofs or inside closed buildings.
+- A rival attack marks the turf in red. Three cars and 8 to 12 attackers spawn on arrival. The defense timer is five minutes.
+- Losing a defense costs respect. Getting wasted or busted before the attackers spawn cancels the invasion.
+- Missions pause gang activity. Rival attacks wait five minutes after a mission.
+- A gang war does not clear the wanted level, but it stops the wanted level from rising.
+- Gang cars use the controlling gang's color, refresh each game day, and stay locked on rival turf.
+- Press E behind a parked gang car to search the trunk for armor and a gun.
+- Gang cars spawn on road nodes and no longer teleport back when driven between the boxes of one zone.
+- A missing map blip no longer respawns a second copy of the gang.
+
+## v0.2.0 — 2026-12-25
+
+- Key Lento zones draw as polygons with a gang badge.
+- Respect starts at 20. Higher respect adds zone cars and better gang weapons.
+- At 20 respect each zone also gets one bike. A gang member can ride it and follow the car.
+- Crew in the player car have 5 times normal health.
+- Zone cars and the bike spawn on the road and stay on the ground.
+- After the last war wave, stay in the zone until the claim timer finishes.
+- The turf panel shows the claim timer and the time left before reputation drops.
+- Rival gang members show in red on the minimap.
+- Rival attacks and zone income come faster than the first beta.
+
+## v0.1.0 — 2026-12-24
+
+- First playable build for GTA VI 1.0.2.1.
+- Jason and Lucia start in San4San. Key Lento starts with San4San, PTT Youngin$, and Kingfishers turf.

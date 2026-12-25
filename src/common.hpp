@@ -207,8 +207,6 @@ void tickEnemyMarks();
 void tickDebug();
 void loadBalance();
 void saveBalance();
-void tickMapProbe();
-void clearMapProbe();
 #endif
 
 bool contains(const Zone& z, const Vector3& p);

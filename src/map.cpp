@@ -419,9 +419,6 @@ void tickEnemyMarks() {
 }
 
 void forgetWorld() {
-#ifdef GT_DEV
-    clearMapProbe();
-#endif
     clearEnemyMarks();
     g_wave.clear();
     g_recruits.clear();

@@ -12,7 +12,7 @@ SRC=("$ROOT/src/gang_territories.cpp" "$ROOT/src/state.cpp" "$ROOT/src/log.cpp" 
      "$ROOT/src/spawn.cpp" "$ROOT/src/war.cpp" "$ROOT/src/recruit.cpp")
 if [ "$MODE" = "dev" ] || [ "${DEV:-}" = "1" ]; then
   DEVFLAGS=(-DGT_DEV)
-  SRC+=("$ROOT/src/debug.cpp" "$ROOT/src/map_probe.cpp")
+  SRC+=("$ROOT/src/debug.cpp")
   OUT="$ROOT/build/GangTerritories.dev.asi"
 fi
 mkdir -p "$ROOT/build"

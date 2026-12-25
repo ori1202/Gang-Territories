@@ -12,7 +12,7 @@
 ./build.sh dev
 ```
 
-The dev build adds `src/debug.cpp` and `src/map_probe.cpp` and writes `build/GangTerritories.dev.asi`. F3 opens the balance window. Up and Down select a value. F4 lowers it. F5 raises it.
+The dev build adds `src/debug.cpp` and writes `build/GangTerritories.dev.asi`. F3 opens the balance window. Up and Down select a value. F4 lowers it. F5 raises it.
 
 Set `MINGW` if the compiler is not at the path in `build.sh`.
 
@@ -32,7 +32,6 @@ Set `MINGW` if the compiler is not at the path in `build.sh`.
 | `src/state.cpp` | Shared plugin state |
 | `src/log.cpp` | Plugin log |
 | `src/debug.cpp` | Dev-only balance window |
-| `src/map_probe.cpp` | Dev-only map draw probe |
 
 Startup runs from `ViceHookOnLoad`. The plugin does not start its script from `DllMain`.
 

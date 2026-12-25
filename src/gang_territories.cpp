@@ -57,7 +57,6 @@ static void mainFiber() {
         drawHud(current);
 #ifdef GT_DEV
         tickDebug();
-        tickMapProbe();
 #endif
         tickIncome(dt);
 

@@ -3,8 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <random>
-#include <unordered_map>
-#include <unordered_set>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -31,31 +30,42 @@ struct PaintItem {
 
 std::vector<PaintItem> g_paints;
 bool g_paintsTried = false;
-std::unordered_map<uint64_t, std::string> g_painted;
+std::map<std::pair<uint64_t, uint64_t>, std::string> g_painted;
 
 }  // namespace
 
-static void clearZoneCars(Zone& z) {
-    for (Vehicle car : z.cars) {
-        g_painted.erase(car.a);
-        deleteVehicle(car);
+static bool carBusy(Vehicle car);
+
+void retireGangCar(Vehicle car, bool despawnMoving) {
+    g_painted.erase({car.a, car.b});
+    unregisterGangCar(car);
+    if (!exists(car)) return;
+    if (playerVehicle(me()) == car || (!despawnMoving && carBusy(car))) {
+        alignas(16) Vehicle ref = car;
+        ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED(reinterpret_cast<uint64_t>(&ref));
+        return;
     }
+    deleteVehicle(car);
+}
+
+static void clearZoneCars(Zone& z) {
+    for (Vehicle car : z.cars) retireGangCar(car);
     z.cars.clear();
-    g_painted.erase(z.bike.a);
-    deleteVehicle(z.bike);
+    retireGangCar(z.bike);
     z.bike = Vehicle{};
     z.carFixAt = 0;
 }
 
 void clearZonePeds(Zone& z) {
-    for (Ped p : z.peds) deletePed(p);
+    for (const auto& member : z.peds) deletePed(member.ped);
     z.peds.clear();
     clearZoneCars(z);
     z.spawned = false;
     z.armedTier = -1;
+    z.refillAt = 0;
 }
 
-static bool groundZ(float x, float y, float fromZ, float* z) {
+bool groundZ(float x, float y, float fromZ, float* z) {
     alignas(16) float found[4] = {};
     alignas(16) float normal[4] = {};
     if (!MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(vec(x, y, fromZ), reinterpret_cast<uint64_t>(found),
@@ -65,7 +75,7 @@ static bool groundZ(float x, float y, float fromZ, float* z) {
     return std::isfinite(*z);
 }
 
-static bool inWater(float x, float y, float ground) {
+bool inWater(float x, float y, float ground) {
     alignas(16) float wz[4] = {};
     if (!WATER::GET_WATER_HEIGHT(vec(x, y, ground + 5.f), reinterpret_cast<uint64_t>(wz))) return false;
     return std::isfinite(wz[0]) && wz[0] > ground + 0.3f;
@@ -218,24 +228,18 @@ static void fitPaint(Vehicle car, uint32_t slot, uint32_t item) {
     addVehiclePart(car, item);
 }
 
-static void paintGangCar(Vehicle car, const Zone& z) {
+static void paintGangCar(Vehicle car, const Zone& z, const std::string& owner) {
     if (!exists(car)) return;
-    std::string owner = leadingGang(z);
     auto it = g_gangs.find(owner);
     if (it == g_gangs.end()) return;
     if (!loadPaints()) {
         g_paintsTried = true;
         return;
     }
-    std::string key = owner + (z.pulse ? ":war" : ":hold");
-    auto painted = g_painted.find(car.a);
-    if (painted != g_painted.end() && painted->second == key) return;
-    int color[3] = {it->second.color[0], it->second.color[1], it->second.color[2]};
-    if (z.pulse) {
-        color[0] = std::min(255, color[0] + 50);
-        color[1] = color[1] / 2;
-        color[2] = color[2] / 2;
-    }
+    auto key = std::make_pair(car.a, car.b);
+    auto painted = g_painted.find(key);
+    if (painted != g_painted.end() && painted->second == owner) return;
+    const int* color = it->second.color;
     uint32_t primary = nearestPaint(kSlotPaint1, color);
     uint32_t secondarySlot = kSlotPaint2;
     uint32_t secondary = nearestPaint(kSlotPaint2, color);
@@ -248,9 +252,9 @@ static void paintGangCar(Vehicle car, const Zone& z) {
     if (secondary) fitPaint(car, secondarySlot, secondary);
     if (pearl) fitPaint(car, kSlotPaint3, pearl);
     uint32_t now = readSlot(car, kSlotPaint1);
-    if (now == primary) g_painted[car.a] = key;
-    logf("%s painted a gang car %s %s %d,%d,%d item=%u slot=%u", z.id.c_str(), owner.c_str(),
-         z.pulse ? "war" : "hold", color[0], color[1], color[2], primary, now);
+    if (now == primary) g_painted[key] = owner;
+    logf("%s painted a gang car %s %d,%d,%d item=%u slot=%u", z.id.c_str(), owner.c_str(),
+         color[0], color[1], color[2], primary, now);
 }
 
 static bool approvedSpawnGround(const Zone& z, float x, float y, float* ground) {
@@ -269,6 +273,7 @@ static bool approvedSpawnGround(const Zone& z, float x, float y, float* ground) 
 }
 
 static bool nearOtherCar(const Zone& z, float x, float y, Vehicle skip) {
+    if (nearEventCar(x, y)) return true;
     for (Vehicle car : z.cars) {
         if (!exists(car) || car == skip) continue;
         Vector3 c = coords(car);
@@ -395,7 +400,7 @@ static bool carOnGround(Vehicle car) {
 
 static bool carBusy(Vehicle car) {
     if (!exists(car)) return false;
-    if (ENTITY::GET_ENTITY_SPEED(car) > 0.8f) return true;
+    if (ENTITY::GET_ENTITY_SPEED(car) > 0.8f || playerVehicle(me()) == car) return true;
     Ped driver = VEHICLE::GET_DRIVER_OF_VEHICLE(car);
     return driver.valid() && ENTITY::DOES_ENTITY_EXIST(driver);
 }
@@ -408,27 +413,23 @@ static bool moveCar(Vehicle car, const Vector3& pos, float heading) {
     return carOnGround(car);
 }
 
-static bool spawnOne(uint64_t model, uint64_t fallback, Vector3 pos, Ped* out) {
+bool spawnOne(uint64_t model, uint64_t fallback, Vector3 pos, Ped* out) {
     if (spawnPed(model, pos, 0.f, out) && out->valid()) return true;
     if (fallback && fallback != model && spawnPed(fallback, pos, 0.f, out) && out->valid()) return true;
     return false;
 }
 
-static const char* gangCar(int index) {
+const char* gangCar(int index) {
     static const char* cars[] = {"emperor", "primo", "buccaneer", "chino", "manana"};
     return cars[index % 5];
 }
 
-static bool placeCar(Zone& z, int index, const char* model, Vehicle* out, bool randomFallback) {
+bool placeCar(Zone& z, int index, const char* model, Vehicle* out, const std::string& owner) {
     Vector3 pos;
     float heading = 0.f;
     bool approved = findCarSpot(z, index, &pos, &heading);
     if (!approved) approved = randomRoadArea(z, &pos, &heading);
-    if (!approved) {
-        if (!randomFallback) return false;
-        logf("%s no road spot yet", z.id.c_str());
-        return false;
-    }
+    if (!approved) return false;
     STREAMING::REQUEST_COLLISION_AT_COORD(pos);
     if (!ENTITY::HAS_COLLISION_LOADED_AROUND_POSITION(pos)) {
         logf("%s road collision is not loaded yet", z.id.c_str());
@@ -443,7 +444,8 @@ static bool placeCar(Zone& z, int index, const char* model, Vehicle* out, bool r
     ENTITY::SET_ENTITY_AS_MISSION_ENTITY(car, TRUE, TRUE);
     ENTITY::SET_ENTITY_VISIBLE(car, TRUE);
     VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(car, TRUE, 0, FALSE);
-    paintGangCar(car, z);
+    paintGangCar(car, z, owner);
+    registerGangCar(car, owner, std::strcmp(model, "sanchez") == 0);
     *out = car;
     if (carOnGround(car)) logf("%s car placed on road node", z.id.c_str());
     else logf("%s car is not on ground yet", z.id.c_str());
@@ -455,7 +457,7 @@ static void spawnZoneCars(Zone& z) {
     bool waiting = false;
     for (int i = int(z.cars.size()); i < want; ++i) {
         Vehicle car;
-        if (!placeCar(z, i, gangCar(i), &car, false)) {
+        if (!placeCar(z, i, gangCar(i + z.carDay), &car, z.heldBy)) {
             waiting = true;
             continue;
         }
@@ -464,7 +466,7 @@ static void spawnZoneCars(Zone& z) {
     }
     if (zoneBikeCount() > 0 && !exists(z.bike)) {
         Vehicle bike;
-        if (placeCar(z, want + 1, "sanchez", &bike, false)) {
+        if (placeCar(z, want + 1, "sanchez", &bike, z.heldBy)) {
             z.bike = bike;
             logf("%s spawned a gang bike", z.id.c_str());
             if (!carOnGround(z.bike)) waiting = true;
@@ -486,6 +488,7 @@ static void fixZoneCars(Zone& z) {
     bool waiting = false;
     for (int i = int(z.cars.size()) - 1; i >= 0; --i) {
         if (!exists(z.cars[i])) {
+            retireGangCar(z.cars[i]);
             z.cars.erase(z.cars.begin() + i);
             waiting = true;
         }
@@ -496,13 +499,13 @@ static void fixZoneCars(Zone& z) {
     }
     if (zoneBikeCount() > 0 && (!exists(z.bike) || needsRoadFix(z.bike))) waiting = true;
     if (zoneBikeCount() == 0 && exists(z.bike)) {
-        deleteVehicle(z.bike);
+        retireGangCar(z.bike);
         z.bike = Vehicle{};
     }
     if (g_paints.empty()) loadPaints();
     if (!g_paints.empty()) {
-        for (Vehicle car : z.cars) paintGangCar(car, z);
-        if (exists(z.bike)) paintGangCar(z.bike, z);
+        for (Vehicle car : z.cars) paintGangCar(car, z, z.heldBy);
+        if (exists(z.bike)) paintGangCar(z.bike, z, z.heldBy);
     }
     if (!waiting) {
         z.carFixAt = 0;
@@ -522,20 +525,20 @@ static void fixZoneCars(Zone& z) {
         }
         Vehicle old = z.cars[i];
         if (carBusy(old)) continue;
-        deleteVehicle(old);
+        retireGangCar(old);
         if (exists(old)) {
             z.cars[i] = old;
             continue;
         }
         Vehicle car;
-        if (placeCar(z, i, gangCar(i), &car, false)) z.cars[i] = car;
+        if (placeCar(z, i, gangCar(i + z.carDay), &car, z.heldBy)) z.cars[i] = car;
         else z.cars[i] = Vehicle{};
         logf("%s respawned a gang car to find ground", z.id.c_str());
     }
     z.cars.erase(std::remove_if(z.cars.begin(), z.cars.end(), [](Vehicle car) { return !car.valid(); }), z.cars.end());
     for (int i = int(z.cars.size()); i < want; ++i) {
         Vehicle car;
-        if (placeCar(z, i, gangCar(i), &car, false)) z.cars.push_back(car);
+        if (placeCar(z, i, gangCar(i + z.carDay), &car, z.heldBy)) z.cars.push_back(car);
     }
     if (zoneBikeCount() > 0 && exists(z.bike) && needsRoadFix(z.bike)) {
         Vector3 pos;
@@ -546,91 +549,73 @@ static void fixZoneCars(Zone& z) {
         }
     } else if (zoneBikeCount() > 0 && !exists(z.bike)) {
         Vehicle bike;
-        if (placeCar(z, want + 1, "sanchez", &bike, false)) {
+        if (placeCar(z, want + 1, "sanchez", &bike, z.heldBy)) {
             z.bike = bike;
             logf("%s spawned a gang bike", z.id.c_str());
         }
     }
 }
 
-void spawnAmbient(Zone& z) {
-    if (z.spawned || strengthSum(z) < g_bal.gangAreaMin) return;
+void spawnAmbient(Zone& z, const Vector3& player) {
+    if (strengthSum(z) < g_bal.gangAreaMin) return;
+    if (z.spawned && (!z.refillAt || nowMs() < z.refillAt || z.pulse)) return;
+    z.refillAt = 0;
     std::string owner = leadingGang(z);
     auto it = g_gangs.find(owner);
     if (it == g_gangs.end()) return;
     const Gang& gang = it->second;
-    const Part& anchor = z.parts[0];
     bool hostile = owner != g_cfg.playerGang;
     z.heldBy = owner;
     int tier = respectTier();
-    for (int i = 0; i < z.defenders; ++i) {
-        auto off = g_cfg.spawnOffsets[i % g_cfg.spawnOffsets.size()];
-        Vector3 pos = vec(anchor.x + off.first, anchor.y + off.second, anchor.z);
+    int want = hostile ? std::max(gt::requiredKills, z.defenders) : z.defenders;
+    for (int i = int(z.peds.size()); i < want; ++i) {
+        Vector3 pos;
+        if (!ambientSpot(z, player, i, pos)) {
+            z.refillAt = nowMs() + 3000;
+            break;
+        }
         Ped ped;
         uint64_t model = gang.models[i % gang.models.size()];
-        if (!spawnOne(model, gang.fallback, pos, &ped)) {
+        if (!spawnStreetPed(model, gang.fallback, pos, &ped)) {
+            z.refillAt = nowMs() + 3000;
             logf("spawn failed for %s", z.id.c_str());
             continue;
         }
-        ENTITY::SET_ENTITY_VISIBLE(ped, TRUE);
         ENTITY::SET_ENTITY_ALPHA(ped, 255, FALSE);
-        ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY(ped, FALSE);
         arm(ped, respectWeapon(i), 40 + tier * 8);
         enroll(ped, gang.group, !hostile);
         if (!hostile) TASK::TASK_WANDER_IN_AREA(ped, pos, 28.f, 2.f, 4.f, FALSE);
-        z.peds.push_back(ped);
+        z.peds.push_back({ped});
         logf("ambient ready in %s", z.id.c_str());
     }
-    spawnZoneCars(z);
+    if (!z.spawned) spawnZoneCars(z);
     z.armedTier = tier;
-    z.spawned = !z.peds.empty();
+    z.spawned = true;
     if (z.spawned) logf("%s has %d gang ped(s)", z.id.c_str(), int(z.peds.size()));
 }
 
-void spawnWave(bool defend) {
-    if (g_fight < 0) return;
-    auto it = g_gangs.find(g_attacker);
-    if (it == g_gangs.end()) return;
-    const Gang& gang = it->second;
-    Zone& z = g_zones[g_fight];
-    int count = int(std::floor(10.f * (0.4f * g_difficulty + 0.6f) + (defend ? 0.f : 0.5f)));
-    count = std::max(1, count);
-    int extra = 0;
-    if (g_offense == Offense::Wave2) extra = 1;
-    if (g_offense == Offense::Wave3) extra = 2;
-    const Part& anchor = z.parts[0];
-    for (int i = 0; i < count; ++i) {
-        float ang = float(i) / float(count) * 6.2831853f;
-        Vector3 pos = vec(anchor.x + std::cos(ang) * 18.f, anchor.y + std::sin(ang) * 18.f, anchor.z);
-        Ped ped;
-        if (!spawnOne(gang.models[i % gang.models.size()], gang.fallback, pos, &ped)) continue;
-        ENTITY::SET_ENTITY_VISIBLE(ped, TRUE);
-        ENTITY::PLACE_ENTITY_ON_GROUND_PROPERLY(ped, FALSE);
-        uint32_t gun = respectWeapon(i + extra);
-        if (!defend) gun = waveWeapon(std::max(g_ferocity + extra, respectTier()), i);
-        arm(ped, gun, int(90.f - g_difficulty * 60.f));
-        enroll(ped, gang.group, false);
-        g_wave.push_back(ped);
-    }
-    logf("%s wave spawning %d", g_attacker.c_str(), count);
-}
-
-void releaseWave() {
-    for (Ped p : g_wave) deletePed(p);
-    g_wave.clear();
-}
+void clearPaintCache() { g_painted.clear(); }
 
 void tickPop(const Vector3& pos) {
     int tier = respectTier();
-    bool anySpawned = false;
-    for (const Zone& z : g_zones)
-        if (z.spawned) anySpawned = true;
-    if (!anySpawned) g_painted.clear();
+    const int day = CLOCK::GET_CLOCK_YEAR() * 400 + CLOCK::GET_CLOCK_MONTH() * 32 + CLOCK::GET_CLOCK_DAY_OF_MONTH();
     for (Zone& z : g_zones) {
         const Part& anchor = z.parts[0];
         float d2 = dist2(pos.x, pos.y, anchor.x, anchor.y);
-        if (z.spawned && (z.armedTier != tier || z.heldBy != leadingGang(z))) clearZonePeds(z);
-        if (d2 <= g_cfg.spawnRange * g_cfg.spawnRange) spawnAmbient(z);
+        if (z.spawned && z.heldBy != leadingGang(z)) clearZonePeds(z);
+        if (z.spawned && z.armedTier != tier) {
+            for (size_t i = 0; i < z.peds.size(); ++i)
+                if (!killed(z.peds[i].ped)) arm(z.peds[i].ped, respectWeapon(int(i)), 40 + tier * 8);
+            z.armedTier = tier;
+        }
+        if (day != z.carDay) {
+            z.carDay = day;
+            if (z.spawned) {
+                clearZoneCars(z);
+                spawnZoneCars(z);
+            }
+        }
+        if (d2 <= g_cfg.spawnRange * g_cfg.spawnRange) spawnAmbient(z, pos);
         else if (z.spawned && d2 > g_cfg.despawnRange * g_cfg.despawnRange) clearZonePeds(z);
         if (z.spawned) fixZoneCars(z);
     }

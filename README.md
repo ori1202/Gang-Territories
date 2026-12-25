@@ -52,11 +52,11 @@ The plugin writes its log to `plugins/GangTerritories.log` and its save to `plug
 3. Watch the panel on the left. It shows the zone, the owner, gang strength, cash, and respect.
 4. Drive onto owned turf in a vehicle and horn near San4San members. They get in and stay in the car.
 5. Drive onto rival turf. Rival gang members attack. Your crew gets out and fights them.
-6. Kill rival members to lower that gang's strength. Three kills close together start a gang war.
-7. Stay in the war zone and clear the waves. Leaving for too long fails the war.
-8. If your turf is under attack, get there before the timer runs out and clear the attackers.
+6. Kill three rival members who are on foot, within five minutes, while you are in that enemy zone. You can be on foot or in a car. Patrol drivers and passengers do not count.
+7. Stay in the war zone and clear three waves: 8, then 10, then 12 members. Leaving for too long fails the war. The zone becomes yours only after the third wave.
+8. If your turf is under attack, a red mark appears on the map. You have five minutes to get there and clear the attackers.
 
-Police stay out of a gang fight. Loading a saved game puts the zones, badges, and turf back.
+A gang war does not clear your wanted level, but it stops the wanted level from rising. Missions pause gang activity, and rival gangs wait five minutes after a mission before they can attack. Loading a saved game puts the zones, badges, and turf back.
 
 ## What you can do
 
@@ -65,8 +65,11 @@ Police stay out of a gang fight. Loading a saved game puts the zones, badges, an
 - Recruit San4San members by walking up to them on owned turf, once respect is high enough.
 - Horn a vehicle near San4San members to fill the car with crew.
 - Take crew onto rival turf and fight the gang that holds it.
-- Start a gang war by killing rival members, then take the zone by winning the waves.
+- Start a gang war by killing three rival members on foot, then take the zone by winning all three waves.
 - Defend owned turf when a rival gang attacks it.
+- See heavier turf shaded with more map layers. Wave weapons get stronger in those zones.
+- Press E behind a parked gang car to search the trunk for armor and a gun.
+- Rival gang cars stay locked. Gang cars use the controlling gang's color and refresh each game day.
 - Earn cash from owned zones, and earn respect by winning wars.
 - Keep cash, respect, and zone strength in the mod save.
 
@@ -86,7 +89,9 @@ Longer notes are in the [GitHub wiki](https://github.com/ori1202/Gang-Territorie
 | Path | What it is |
 |---|---|
 | `src/` | C++ plugin |
+| `src/gt_rules.cpp` | Live rules, wave sizes, and weapon tiers |
 | `data/gang_territories.json` | Gangs, zones, and models |
+| `tests/` | Host tests for wars, spawns, and recovery |
 | `build.sh` | Plugin build |
 | `third_party/` | ViceHook SDK and VISE headers |
 | `wiki/` | Wiki pages |

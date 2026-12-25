@@ -1,277 +1,191 @@
 #include "common.hpp"
 
 #include <algorithm>
-#include <cmath>
 
-static void endOffense(bool won) {
-    releaseWave();
+static bool incapacitated(Ped player) {
+    return ENTITY::IS_ENTITY_DEAD(player) || TASK::IS_PED_CUFFED(player) || TASK::IS_PED_BEING_ARRESTED(player);
+}
+
+float rollAttackDelay() {
+    return std::uniform_real_distribution<float>(g_cfg.attackMinMs, std::max(g_cfg.attackMinMs, g_cfg.attackMaxMs))(g_rng);
+}
+
+void resetWar() {
     holdPolice(false);
-    if (g_fight >= 0) {
-        g_zones[g_fight].pulse = false;
-        logColor(g_zones[g_fight]);
-    }
-    if (won) {
-        g_respect += float(g_bal.respectWin);
-        g_nextAttackMs = std::min(g_nextAttackMs - 240000.f, 30000.f);
-        logf("territory is yours");
-        showNotification("Territory is yours");
-    } else {
-        logf("gang war failed");
-        showNotification("Gang war failed");
-    }
+    if (g_fight >= 0) g_zones[g_fight].pulse = false;
     g_offense = Offense::None;
+    g_defense = Defense::None;
     g_fight = -1;
     g_attacker.clear();
-    g_leaveMs = 0;
+    g_waveNumber = g_pending = 0;
+    g_waveWait = g_leaveMs = g_fightTimerMs = 0;
     g_leaveWarned = false;
-    g_claimMs = 0;
-    g_dirty = true;
+    for (Zone& z : g_zones) z.kills = {};
+}
+
+static void finish(const char* message) {
+    logf("%s: %s", g_zones[g_fight].id.c_str(), message);
+    showNotification(message);
+    releaseWave();
+    clearInvasionCars();
+    resetWar();
     recompute();
+    g_dirty = true;
 }
 
-static void startOffense(int zoneIndex) {
-    if (zoneIndex < 0 || !g_zones[zoneIndex].warEligible) {
-        g_provocation = 0;
-        return;
-    }
-    if (g_defense != Defense::None) return;
-    Zone& z = g_zones[zoneIndex];
-    std::string gang1 = dominant(z);
-    if (gang1.empty() || gang1 == g_cfg.playerGang) {
-        g_provocation = 0;
-        return;
-    }
-    g_ferocity = std::min(strengthSum(z) / 15, 2);
-    g_difficulty = g_territoryPct;
-    g_fight = zoneIndex;
-    g_attacker = gang1;
-    g_provocation = 0;
-    g_offense = Offense::Pre1;
+// Transfer all control at once, so neither partial victories nor a large
+// previous owner's strength can leave the wrong gang in charge.
+static void takeTurf(Zone& z, const std::string& owner) {
+    int strength = std::max(g_bal.gangAreaMin, clampByte(strengthSum(z)));
+    for (auto& [gang, value] : z.strength) value = 0;
+    z.strength[owner] = strength;
+}
+
+static float stalledMs = 0;
+
+static void prepareWave() {
+    releaseWave();
+    g_offense = Offense::Waiting;
     g_waveWait = g_bal.waveGapMs;
-    g_leaveMs = 0;
-    g_leaveWarned = false;
-    z.pulse = true;
-    logColor(z);
-    holdPolice(true);
-    logf("gang war started in %s vs %s", z.id.c_str(), gang1.c_str());
-    showNotification("Gang war started");
+    stalledMs = 0;
+    g_pending = gt::waveSize(++g_waveNumber);
+    logf("wave %d queued: %d members", g_waveNumber, g_pending);
 }
 
-static void noteKill(const std::string& gang, int current) {
-    if (!g_cfg.gangsActive) return;
-    if (gang.empty() || gang == g_cfg.playerGang || !g_gangs.count(gang)) return;
-    if (current >= 0 && strengthOf(g_zones[current], gang) == 0) return;
-    g_provocation += 1.f;
-    logf("provocation %.1f after %s kill", g_provocation, gang.c_str());
-    if (g_offense == Offense::None && g_provocation > g_bal.provokeStart) startOffense(current);
+static bool playerKill(Ped player, Ped victim) {
+    Entity source = PED::GET_PED_SOURCE_OF_DEATH(victim);
+    if (source == player) return true;
+    return source.valid() && source == playerVehicle(player) && VEHICLE::GET_DRIVER_OF_VEHICLE(source) == player;
 }
 
-void scanKills(Ped player, int current) {
+void scanKills(Ped player, int current, uint32_t timer) {
+    const bool eligible = current >= 0 && g_fight < 0 && !incapacitated(player);
     for (Zone& z : g_zones) {
-        std::string owner = dominant(z);
-        for (Ped p : z.peds) {
-            uint64_t key = p.a ^ (p.b << 1);
-            if (g_counted[key]) continue;
-            if (exists(p) && ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY(p, player, TRUE, TRUE)) g_hurt[key] = owner;
-            if (killed(p)) {
-                g_counted[key] = true;
-                if (g_hurt.count(key)) {
-                    std::string gang = g_hurt[key];
-                    noteKill(gang, current);
-                    if (!gang.empty() && gang != g_cfg.playerGang) {
-                        z.strength[gang] = clampByte(strengthOf(z, gang) - g_bal.killStrength);
-                        g_dirty = true;
-                        recompute();
-                        z.shown.clear();
-                        showZone(z);
-                        logf("%s strength now %d after a kill", gang.c_str(), strengthOf(z, gang));
-                    }
-                }
+        z.kills.expire(timer);
+        const std::string owner = dominant(z);
+        if (owner != z.kills.gang) z.kills = {};
+        if (owner.empty() || owner == g_cfg.playerGang) continue;
+        // Only street members belong to z.peds. Patrol crews never qualify,
+        // even if they leave the car. Sample before death changes the ped's state.
+        for (auto it = z.peds.begin(); it != z.peds.end();) {
+            Ped victim = it->ped;
+            bool present = exists(victim);
+            if (present && !ENTITY::IS_ENTITY_DEAD(victim)) {
+                it->onFoot = PED::IS_PED_ON_FOOT(victim);
+                ++it;
+                continue;
             }
+            const bool onFoot = it->onFoot;
+            it = z.peds.erase(it); // only consume each death once, including uncredited deaths
+            dropEnemyMark(victim);
+            if (!z.refillAt) z.refillAt = nowMs() + 15000;
+            if (!eligible || &z != &g_zones[current] || !z.warEligible || !present ||
+                !onFoot || inVehicle(victim) || !playerKill(player, victim)) continue;
+            if (!z.kills.record(owner, timer)) continue;
+            g_fight = current;
+            g_attacker = owner;
+            g_ferocity = zoneDensity(z);
+            z.pulse = true;
+            holdPolice(true);
+            prepareWave();
+            logf("war in %s: %s (%s)", z.id.c_str(), owner.c_str(), gt::densityLabel(g_ferocity));
+            showNotification("Gang war started");
+            return;
         }
     }
-}
-
-static int livingWave(Ped player, int* nearOut) {
-    int living = 0, nearCount = 0;
-    Vector3 pc = coords(player);
-    for (int i = int(g_wave.size()) - 1; i >= 0; --i) {
-        if (killed(g_wave[i])) {
-            g_wave.erase(g_wave.begin() + i);
-            continue;
-        }
-        ++living;
-        Vector3 c = coords(g_wave[i]);
-        if (dist2(c.x, c.y, pc.x, pc.y) <= g_bal.waveNear * g_bal.waveNear) ++nearCount;
-    }
-    if (nearOut) *nearOut = nearCount;
-    return living;
-}
-
-static bool waveOvercome(Ped player) {
-    int nearCount = 0;
-    int living = livingWave(player, &nearCount);
-    return living <= g_bal.waveIgnore && nearCount == 0;
 }
 
 void tickOffense(Ped player, const Vector3& pos, float dtMs) {
     if (g_offense == Offense::None) return;
+    Zone& z = g_zones[g_fight];
+    if (incapacitated(player)) return finish("Gang war failed");
     holdPolice(true);
-    if (killed(player)) {
-        endOffense(false);
-        return;
-    }
-    if (g_fight >= 0 && !inFight(g_zones[g_fight], pos)) {
+    if (!inFight(z, pos)) {
         g_leaveMs += dtMs;
         if (!g_leaveWarned && g_leaveMs >= g_bal.leaveWarnMs) {
             g_leaveWarned = true;
-            logf("return to the fight or the war fails");
             showNotification("Return to the fight");
         }
-        if (g_leaveMs >= g_bal.leaveFailMs) {
-            endOffense(false);
-            return;
-        }
-    } else {
-        g_leaveMs = 0;
-        g_leaveWarned = false;
-    }
-
-    if (g_offense == Offense::Pre1 || g_offense == Offense::Pre2 || g_offense == Offense::Pre3) {
-        g_waveWait -= dtMs;
-        if (g_waveWait <= 0) {
-            if (g_offense == Offense::Pre1) g_offense = Offense::Wave1;
-            else if (g_offense == Offense::Pre2) g_offense = Offense::Wave2;
-            else g_offense = Offense::Wave3;
-            spawnWave(false);
-        }
+        if (g_leaveMs >= g_bal.leaveFailMs) finish("Gang war failed");
         return;
     }
-    if (!waveOvercome(player) || g_fight < 0) return;
-    Zone& z = g_zones[g_fight];
-    if (g_offense == Offense::Wave1 || g_offense == Offense::Wave2) {
-        int left = playerGain(z, g_bal.waveTake);
-        g_dirty = true;
-        logf("wave taken, enemy strength left %d %s %d", left, g_cfg.playerGang.c_str(), playerStrength(z));
-        logColor(z);
-        z.shown.clear();
-        showZone(z);
-        if (left == 0) {
-            endOffense(true);
-            return;
+    g_leaveMs = 0;
+    g_leaveWarned = false;
+    if (g_offense == Offense::Waiting) {
+        g_waveWait = std::max(0.f, g_waveWait - dtMs);
+        if (g_waveWait > 0) return;
+        g_offense = Offense::Fighting;
+    } else if (g_pending) {
+        stalledMs += dtMs;
+    }
+    if (g_pending) {
+        int before = g_pending;
+        spawnWave(false, pos, stalledMs >= gt::expandSearchMs);
+        if (g_pending < before) stalledMs = 0;
+        if (stalledMs >= gt::spawnStallMs) {
+            logf("wave %d stalled with %d pending", g_waveNumber, g_pending);
+            return finish("Could not spawn reinforcements - war cancelled");
         }
-        g_waveWait = g_bal.waveGapMs;
-        g_offense = g_offense == Offense::Wave1 ? Offense::Pre2 : Offense::Pre3;
-        return;
+        if (!g_pending && g_waveNumber == 1) tryPatrol();
     }
-    if (g_offense == Offense::Wave3) {
-        playerGain(z, 1.f);
-        g_dirty = true;
-        g_offense = Offense::Claim;
-        g_claimMs = g_bal.claimHoldMs;
-        logf("hold %s for %.0f s to take it", z.id.c_str(), g_claimMs / 1000.f);
-        showNotification("Hold the turf");
-        return;
-    }
-    if (g_offense == Offense::Claim) {
-        if (g_fight < 0) return;
-        if (!inFight(g_zones[g_fight], pos)) return;
-        g_claimMs -= dtMs;
-        if (g_claimMs <= 0.f) endOffense(true);
-    }
+    if (!waveDone(player, pos, g_bal.waveIgnore, dtMs)) return;
+    if (g_waveNumber < gt::waves) return prepareWave();
+    takeTurf(z, g_cfg.playerGang);
+    g_respect += float(g_bal.respectWin);
+    finish("Territory is yours");
 }
 
-static void endDefense(bool won) {
-    releaseWave();
-    holdPolice(false);
-    if (g_fight >= 0) {
-        g_zones[g_fight].pulse = false;
-        if (won) {
-            defendSuccess(g_zones[g_fight]);
-            logf("defended %s", g_zones[g_fight].id.c_str());
-        }
-        logColor(g_zones[g_fight]);
-    }
-    g_defense = Defense::None;
-    g_fight = -1;
-    g_attacker.clear();
-    g_dirty = true;
-    recompute();
-}
-
-static void startDefense(const Vector3& pos) {
-    std::uniform_real_distribution<float> dist(g_cfg.attackMinMs, g_cfg.attackMaxMs);
-    g_nextAttackMs = dist(g_rng);
-    int enemy = -1, grove = -1;
+static void startDefense() {
+    g_nextAttackMs = rollAttackDelay();
+    struct Pair { int target; std::string rival; };
+    std::vector<Pair> choices;
     for (int i = 0; i < int(g_zones.size()); ++i) {
-        if (g_zones[i].warEligible && enemyStrength(g_zones[i]) >= g_bal.enemyAttackMin) {
-            enemy = i;
-            break;
+        const Zone& target = g_zones[i];
+        if (!target.warEligible || !playerControls(target)) continue;
+        for (const Zone& source : g_zones) {
+            const auto rival = dominant(source);
+            if (!source.warEligible || rival.empty() || rival == g_cfg.playerGang) continue;
+            if (zoneGap(target, source) <= g_cfg.neighborDist) choices.push_back({i, rival});
         }
     }
-    if (enemy < 0) return;
-    for (int i = 0; i < int(g_zones.size()); ++i) {
-        if (g_zones[i].warEligible && playerStrength(g_zones[i]) >= g_bal.playerNeighborMin &&
-            zoneGap(g_zones[i], g_zones[enemy]) < g_cfg.neighborDist) {
-            grove = i;
-            break;
-        }
-    }
-    if (grove < 0) return;
-    const Part& anchor = g_zones[grove].parts[0];
-    if (dist2(pos.x, pos.y, anchor.x, anchor.y) <= 60.f * 60.f) return;
-    g_fight = grove;
-    g_attacker = strongestRival(g_zones[enemy]);
-    if (g_attacker.empty()) return;
-    g_fightTimerMs = std::sqrt(dist2(pos.x, pos.y, anchor.x, anchor.y)) * 200.f + 240000.f;
+    if (choices.empty()) return; // includes complete San4San control
+    auto choice = choices[std::uniform_int_distribution<int>(0, int(choices.size()) - 1)(g_rng)];
+    g_fight = choice.target;
+    g_attacker = choice.rival;
     g_defense = Defense::Notified;
-    g_zones[grove].pulse = true;
-    logColor(g_zones[grove]);
-    logf("%s attacking %s", g_attacker.c_str(), g_zones[grove].id.c_str());
+    g_fightTimerMs = gt::defenseMs;
+    g_pending = std::uniform_int_distribution<int>(gt::minAttackers, gt::maxAttackers)(g_rng);
+    g_zones[g_fight].pulse = true;
+    logf("%s attacking %s", g_attacker.c_str(), g_zones[g_fight].id.c_str());
     showNotification("Your turf is under attack");
 }
 
 void tickDefense(Ped player, const Vector3& pos, float dtMs) {
     if (g_offense != Offense::None) return;
     if (g_defense == Defense::None) {
-        if (!g_cfg.gangsActive) return;
+        if (incapacitated(player)) return;
         g_nextAttackMs -= dtMs;
-        if (g_nextAttackMs < 0) startDefense(pos);
+        if (g_nextAttackMs <= 0) startDefense();
         return;
     }
-    if (g_fight < 0) {
-        g_defense = Defense::None;
-        return;
-    }
-    const Part& anchor = g_zones[g_fight].parts[0];
-    if (g_defense == Defense::Notified) {
-        if (dist2(pos.x, pos.y, anchor.x, anchor.y) > g_bal.defendArrive * g_bal.defendArrive) {
-            g_fightTimerMs -= dtMs;
-            if (g_fightTimerMs < 0) {
-                enemyGain(g_zones[g_fight], g_attacker, g_bal.defendGain);
-                g_respect = std::max(0.f, g_respect - float(g_bal.respectLoseDefense));
-                logf("defense failed, turf lost");
-                endDefense(false);
-            }
-        } else {
-            spawnWave(true);
-            g_fightTimerMs += 30000.f;
-            g_defense = Defense::Fighting;
-            holdPolice(true);
-        }
-        return;
-    }
-    holdPolice(true);
-    if (killed(player) || g_fightTimerMs < 0) {
-        int living = livingWave(player, nullptr);
-        enemyGain(g_zones[g_fight], g_attacker, 3 * living);
-        g_respect = std::max(0.f, g_respect - float(g_bal.respectLoseDefense));
-        endDefense(false);
-        return;
-    }
-    if (waveOvercome(player)) {
-        endDefense(true);
-        return;
-    }
+    Zone& z = g_zones[g_fight];
+    const bool down = incapacitated(player);
+    if (!playerControls(z) || (down && g_defense == Defense::Notified)) return finish("Invasion cancelled");
     g_fightTimerMs -= dtMs;
+    if (down || g_fightTimerMs <= 0) {
+        takeTurf(z, g_attacker);
+        g_respect = std::max(0.f, g_respect - g_bal.respectLoseDefense);
+        return finish("Turf lost - respect dropped");
+    }
+    if (g_defense == Defense::Notified && !contains(z, pos)) return;
+    spawnInvasionCars();
+    if (g_pending) {
+        spawnWave(true, pos, true);
+        if (!g_wave.empty()) g_defense = Defense::Fighting;
+    }
+    if (g_defense != Defense::Fighting) return;
+    holdPolice(true);
+    if (!waveDone(player, pos, 0, dtMs)) return;
+    defendSuccess(z);
+    finish("Turf defended");
 }

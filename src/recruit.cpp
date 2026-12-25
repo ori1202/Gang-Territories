@@ -188,14 +188,14 @@ static Ped nearestRival(Ped from) {
     for (const Zone& z : g_zones) {
         std::string owner = dominant(z);
         if (owner.empty() || owner == g_cfg.playerGang) continue;
-        for (Ped p : z.peds) consider(p);
+        for (const auto& member : z.peds) consider(member.ped);
     }
-    for (Ped p : g_wave) consider(p);
+    for (const auto& member : g_wave) consider(member.ped);
     return best;
 }
 
 static void takeMember(Zone& z, int index, Vehicle veh, int seat) {
-    Ped p = z.peds[index];
+    Ped p = z.peds[index].ped;
     g_recruits.push_back(p);
     z.peds.erase(z.peds.begin() + index);
     board(p, veh, seat);
@@ -215,14 +215,14 @@ void tickRecruit(Ped player, int current) {
         for (Zone& z : g_zones) {
             if (dominant(z) != g_cfg.playerGang) continue;
             for (int i = int(z.peds.size()) - 1; i >= 0 && int(g_recruits.size()) < cap; --i) {
-                Ped p = z.peds[i];
+                Ped p = z.peds[i].ped;
                 if (killed(p) || alreadyRecruited(p)) continue;
                 Vector3 c = coords(p);
                 if (dist2(c.x, c.y, pc.x, pc.y) > g_bal.hornRange * g_bal.hornRange) continue;
                 int seat = freeSeat(veh);
                 if (seat < 0) {
                     if (zoneBikeCount() > 0 && !g_bikeRider.valid()) {
-                        Ped p = z.peds[i];
+                        Ped p = z.peds[i].ped;
                         g_recruits.push_back(p);
                         z.peds.erase(z.peds.begin() + i);
                         g_bikeRider = p;
@@ -237,7 +237,7 @@ void tickRecruit(Ped player, int current) {
         Zone& z = g_zones[current];
         Vector3 pc = coords(player);
         for (int i = int(z.peds.size()) - 1; i >= 0 && int(g_recruits.size()) < recruitCap(); --i) {
-            Ped p = z.peds[i];
+            Ped p = z.peds[i].ped;
             if (killed(p)) continue;
             Vector3 c = coords(p);
             if (dist2(c.x, c.y, pc.x, pc.y) > g_bal.recruitRange * g_bal.recruitRange) continue;

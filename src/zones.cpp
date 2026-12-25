@@ -3,13 +3,18 @@
 #include <algorithm>
 #include <cmath>
 
+// Boxes and the map volumes share the same Z rotation. A +90 degree box
+// maps world +Y back to local +X.
+static Vector3 localPoint(const Part& part, float x, float y) {
+    float a = part.rot * 0.01745329252f;
+    float dx = x - part.x, dy = y - part.y;
+    return vec(dx * std::cos(a) + dy * std::sin(a), dy * std::cos(a) - dx * std::sin(a), 0);
+}
+
 static bool pointInParts(const Zone& z, float px, float py) {
     for (const Part& part : z.parts) {
-        float dx = px - part.x, dy = py - part.y;
-        float rad = -part.rot * 3.14159265f / 180.f;
-        float lx = dx * std::cos(rad) - dy * std::sin(rad);
-        float ly = dx * std::sin(rad) + dy * std::cos(rad);
-        if (std::fabs(lx) <= part.sx * 0.5f && std::fabs(ly) <= part.sy * 0.5f) return true;
+        Vector3 p = localPoint(part, px, py);
+        if (std::fabs(p.x) <= part.sx * 0.5f && std::fabs(p.y) <= part.sy * 0.5f) return true;
     }
     return false;
 }
@@ -34,29 +39,37 @@ static float zoneArea(const Zone& z) {
     return total;
 }
 
-static void zoneAabb(const Zone& z, float& x1, float& y1, float& x2, float& y2) {
-    x1 = y1 = 1e9f;
-    x2 = y2 = -1e9f;
-    for (const Part& part : z.parts) {
-        float h = std::max(part.sx, part.sy) * 0.5f;
-        x1 = std::min(x1, part.x - h);
-        y1 = std::min(y1, part.y - h);
-        x2 = std::max(x2, part.x + h);
-        y2 = std::max(y2, part.y + h);
+// Check both axes of each oriented box for overlap, and measure corner to
+// edge distances for disjoint boxes. Empty gaps in an L-shaped turf aren't turf.
+static float cornerGap(const Part& a, const Part& b, bool& separated) {
+    Vector3 center = localPoint(b, a.x, a.y);
+    float angle = (a.rot - b.rot) * 0.01745329252f;
+    float c = std::cos(angle), s = std::sin(angle);
+    const float hx = b.sx * 0.5f, hy = b.sy * 0.5f;
+    if (std::fabs(center.x) > hx + (std::fabs(c) * a.sx + std::fabs(s) * a.sy) * 0.5f ||
+        std::fabs(center.y) > hy + (std::fabs(s) * a.sx + std::fabs(c) * a.sy) * 0.5f) separated = true;
+    float gap = 1e9f;
+    for (float x : {-0.5f * a.sx, 0.5f * a.sx}) {
+        for (float y : {-0.5f * a.sy, 0.5f * a.sy}) {
+            float dx = std::max(0.f, std::fabs(center.x + x*c - y*s) - hx);
+            float dy = std::max(0.f, std::fabs(center.y + x*s + y*c) - hy);
+            gap = std::min(gap, std::hypot(dx, dy));
+        }
     }
+    return gap;
 }
 
 float zoneGap(const Zone& a, const Zone& b) {
-    float ax1, ay1, ax2, ay2, bx1, by1, bx2, by2;
-    zoneAabb(a, ax1, ay1, ax2, ay2);
-    zoneAabb(b, bx1, by1, bx2, by2);
-    float dx = 0, dy = 0;
-    if (ax2 < bx1) dx = bx1 - ax2;
-    else if (bx2 < ax1) dx = ax1 - bx2;
-    if (ay2 < by1) dy = by1 - ay2;
-    else if (by2 < ay1) dy = ay1 - by2;
-    if (dx == 0 && dy == 0) return 0;
-    return std::sqrt(dx * dx + dy * dy);
+    float gap = 1e9f;
+    for (const Part& first : a.parts) {
+        for (const Part& second : b.parts) {
+            bool separated = false;
+            gap = std::min(gap, cornerGap(first, second, separated));
+            gap = std::min(gap, cornerGap(second, first, separated));
+            if (!separated) return 0;
+        }
+    }
+    return gap;
 }
 
 int smallestZone(const Vector3& p) {

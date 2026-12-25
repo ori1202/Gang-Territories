@@ -28,7 +28,7 @@ bool loadData() {
     g_cfg.zoneCheck = float(cfg->num("zone_check_interval", 0.5));
     g_cfg.spawnRange = float(cfg->num("spawn_range", 220));
     g_cfg.despawnRange = float(cfg->num("despawn_range", 280));
-    g_cfg.neighborDist = float(cfg->num("neighbor_dist", 80));
+    g_cfg.neighborDist = float(cfg->num("neighbor_dist", 90));
     g_cfg.attackMinMs = float(cfg->num("attack_min_ms", 90000));
     g_cfg.attackMaxMs = float(cfg->num("attack_max_ms", 180000));
     g_cfg.incomeEvery = float(cfg->num("income_every_s", 20));
@@ -124,8 +124,7 @@ void loadSave() {
     std::string text = readFile(g_dir + L"\\GangTerritories\\save.json");
     Json save;
     if (text.empty() || !jsonParse(text, save)) return;
-    g_respect = float(save.num("respect"));
-    if (g_respect < g_bal.startRespect) g_respect = g_bal.startRespect;
+    g_respect = std::max(0.f, float(save.num("respect", g_bal.startRespect)));
     g_cash = int(save.num("cash"));
     g_territoryPct = float(save.num("territory_pct"));
     if (save.get("next_attack_ms")) g_nextAttackMs = float(save.num("next_attack_ms"));

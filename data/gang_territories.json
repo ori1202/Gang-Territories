@@ -15,7 +15,7 @@
     "rel_hate": "HATE",
     "rel_ignore": "IGNORE",
     "rel_like": "LIKE",
-    "neighbor_dist": 80.0,
+    "neighbor_dist": 90.0,
     "attack_min_ms": 90000,
     "attack_max_ms": 180000,
     "income_every_s": 20.0,
@@ -201,7 +201,7 @@
       "name": "Chuck's Tackle",
       "war_eligible": true,
       "defenders": 3,
-      "strength": { "PTT": 40 },
+      "strength": { "PTT": 25 },
       "parts": [
         { "x": -2140.0, "y": -5525.0, "z": 5.9, "rot_z": -12.0, "sx": 150.0, "sy": 72.0, "sz": 60.0 },
         { "x": -2095.0, "y": -5470.0, "z": 5.9, "rot_z": -12.0, "sx": 70.0, "sy": 80.0, "sz": 60.0 }
@@ -213,7 +213,7 @@
       "name": "Key Lento Waterfront",
       "war_eligible": true,
       "defenders": 3,
-      "strength": { "KINGFISHERS": 40 },
+      "strength": { "KINGFISHERS": 55 },
       "parts": [
         { "x": -2265.0, "y": -5705.0, "z": 4.3, "rot_z": 25.0, "sx": 180.0, "sy": 65.0, "sz": 60.0 },
         { "x": -2195.0, "y": -5750.0, "z": 4.3, "rot_z": -20.0, "sx": 90.0, "sy": 55.0, "sz": 60.0 }

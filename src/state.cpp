@@ -22,24 +22,21 @@ void applyBalance() {
 std::map<std::string, Gang> g_gangs;
 std::vector<Zone> g_zones;
 std::vector<int> g_volumes;
-std::vector<Ped> g_wave;
+std::vector<WaveMember> g_wave;
 std::vector<Ped> g_recruits;
-std::map<uint64_t, bool> g_counted;
-std::map<uint64_t, std::string> g_hurt;
 
 Offense g_offense = Offense::None;
 Defense g_defense = Defense::None;
 int g_fight = -1;
 std::string g_attacker;
-float g_provocation = 0;
 int g_ferocity = 0;
-float g_difficulty = 0;
+int g_pending = 0;
+int g_waveNumber = 0;
 float g_waveWait = 0;
 float g_leaveMs = 0;
 bool g_leaveWarned = false;
 float g_nextAttackMs = 0;
 float g_fightTimerMs = 0;
-float g_claimMs = 0;
 float g_respect = 20.f;
 int g_cash = 0;
 float g_territoryPct = 0;

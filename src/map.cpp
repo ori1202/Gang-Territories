@@ -2,6 +2,7 @@
 #include "vise/game_ui.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -29,13 +30,6 @@ void logColor(const Zone& z) {
     }
     std::string owner = dominant(z);
     logf("%s owner=%s rgba=%d,%d,%d,%d mode=%d", z.id.c_str(), owner.empty() ? "NONE" : owner.c_str(), r, g, b, a, mode);
-}
-
-static const char* ownerCircle(const std::string& owner, bool pulse) {
-    if (pulse) return "blip_style_objective";
-    if (owner == g_cfg.playerGang) return "blip_style_companion";
-    if (!owner.empty() && owner != g_cfg.playerGang) return "blip_style_objective";
-    return "blip_style_store";
 }
 
 static uint32_t ownerBadgeColour(const std::string& owner, bool pulse) {
@@ -168,9 +162,14 @@ void setupMapLooks() {
 
 static const char* ownerFill(const std::string& owner, bool pulse) {
     if (pulse) return "BLIP_STYLE_WANTED_RADIUS";
-    if (owner == g_cfg.playerGang) return "blip_style_companion";
-    if (!owner.empty()) return "blip_style_area";
-    return "blip_style_area";
+    auto it = g_gangs.find(owner);
+    return it == g_gangs.end() || it->second.circle.empty() ? "blip_style_area" : it->second.circle.c_str();
+}
+
+static void clearFill(Zone& z) {
+    removeBlip(z.blip);
+    for (int& layer : z.layers) removeBlip(layer);
+    z.layers.clear();
 }
 
 static void ensureZoneVolume(Zone& z) {
@@ -199,32 +198,36 @@ static void ensureZoneVolume(Zone& z) {
 
 void showZone(Zone& z) {
     std::string owner = dominant(z);
-    std::string key = owner + (z.pulse ? ":war" : ":hold");
+    const int layers = z.pulse || owner.empty() ? 1 : zoneDensity(z) + 1;
+    std::string key = owner + (z.pulse ? ":war" : ":hold") + std::to_string(layers);
     if (z.shown == key && z.blip && HUD::DOES_BLIP_EXIST(z.blip)) return;
-    removeBlip(z.blip);
+    clearFill(z);
     removeBlip(z.badge);
     ensureZoneVolume(z);
     Vector3 center = zoneCenter(z);
     const char* fill = ownerFill(owner, z.pulse);
-    if (z.volume) z.blip = MAP::_BLIP_ADD_FOR_VOLUME(joaat(fill), z.volume, FALSE);
-    // Area and wanted fills carry the default blip_code_level icon at the zone
-    // center. Companion does not show that extra mark. Replace the volume icon
-    // so the polygon fill stays and the gang badge is the only center mark.
-    if (z.blip && std::strcmp(fill, "blip_style_companion") != 0)
-        HUD::SET_BLIP_SPRITE(z.blip, joaat("blip_null"), FALSE);
-    // Area, companion, wanted, and safehouse styles are range Always, so an
-    // off-view zone still draws the guiding arrow that belongs to the blip.
-    if (z.blip) MAP::BLIP_ADD_MODIFIER(z.blip, joaat("blip_modifier_short_range"));
+    // Volume fills use the game's style palette, not arbitrary RGB. Stack
+    // the same aggregate and hide every layer's default center sprite.
+    for (int i = 0; z.volume && i < layers; ++i) {
+        int b = MAP::_BLIP_ADD_FOR_VOLUME(joaat(fill), z.volume, FALSE);
+        if (!b || b == -1) break;
+        if (i == 0) z.blip = b;
+        else if (b != z.blip) z.layers.push_back(b);
+        if (std::strcmp(fill, "blip_style_companion") != 0)
+            HUD::SET_BLIP_SPRITE(b, joaat("blip_null"), FALSE);
+        if (!z.pulse) MAP::BLIP_ADD_MODIFIER(b, joaat("blip_modifier_short_range"));
+    }
     uint32_t badge = 0;
     if (z.pulse) badge = g_badgeStyle["WAR"];
     else if (g_badgeStyle.count(owner)) badge = g_badgeStyle[owner];
+    if (z.pulse && !badge) badge = joaat("blip_style_heat_vehicle");
     if (badge) {
         z.badge = MAP::BLIP_ADD_FOR_COORDS(badge, center);
-        if (z.badge) MAP::BLIP_ADD_MODIFIER(z.badge, joaat("blip_modifier_short_range"));
+        if (z.badge && !z.pulse) MAP::BLIP_ADD_MODIFIER(z.badge, joaat("blip_modifier_short_range"));
     }
     z.shown = key;
-    logf("map %s owner=%s polygon=%s vol=%d blip=%d badge=%d", z.id.c_str(),
-         owner.empty() ? "NONE" : owner.c_str(), fill, z.volume, z.blip, z.badge);
+    logf("map %s owner=%s polygon=%s layers=%d vol=%d blip=%d badge=%d", z.id.c_str(),
+         owner.empty() ? "NONE" : owner.c_str(), fill, 1 + int(z.layers.size()), z.volume, z.blip, z.badge);
 }
 
 void refreshMaps() {
@@ -243,19 +246,31 @@ static void drawPanel(const char* title, const std::string& l1, const std::strin
     drawText(l2.c_str(), x + 0.011f, y + 0.055f, 0.018f, 0xF5EFFFC0, 0);
 }
 
+static float nearestFighter() {
+    Vector3 player = coords(me());
+    float best = 1e12f;
+    for (const auto& member : g_wave) {
+        Vector3 c = coords(member.ped);
+        best = std::min(best, dist2(player.x, player.y, c.x, c.y) + (player.z - c.z) * (player.z - c.z));
+    }
+    return std::sqrt(best);
+}
+
 void drawHud(int here) {
     char a[160], b[192];
     if (g_offense != Offense::None && g_fight >= 0) {
         const Zone& z = g_zones[g_fight];
-        int wave = g_offense == Offense::Wave1 || g_offense == Offense::Pre1 ? 1
-                 : g_offense == Offense::Wave2 || g_offense == Offense::Pre2 ? 2 : 3;
         snprintf(a, sizeof(a), "%s vs %s", z.name.c_str(), gangLabel(g_attacker).c_str());
-        if (g_offense == Offense::Claim)
-            snprintf(b, sizeof(b), "Stay here %.0f s until it is yours", std::max(0.f, g_claimMs / 1000.f));
-        else if (g_leaveMs > 0)
-            snprintf(b, sizeof(b), "Back in %.0f s or reputation drops", std::max(0.f, (g_bal.leaveFailMs - g_leaveMs) / 1000.f));
-        else snprintf(b, sizeof(b), "Wave %d/3  |  %d left  |  %s %d  enemy %d", wave, int(g_wave.size()),
-                      gangLabel(g_cfg.playerGang).c_str(), playerStrength(z), enemyStrength(z));
+        if (g_leaveMs > 0)
+            snprintf(b, sizeof(b), "Return in %.0f s or lose the war", std::max(0.f, (g_bal.leaveFailMs - g_leaveMs) / 1000.f));
+        else if (g_offense == Offense::Waiting)
+            snprintf(b, sizeof(b), "%s  |  Wave %d/3 approaching  |  %.0f s", gt::densityLabel(g_ferocity), g_waveNumber,
+                     std::ceil(g_waveWait / 1000.f));
+        else if (g_pending)
+            snprintf(b, sizeof(b), "Wave %d/3  |  %d fighting  |  %d incoming", g_waveNumber, int(g_wave.size()), g_pending);
+        else if (!g_wave.empty() && g_wave.size() <= 3)
+            snprintf(b, sizeof(b), "Wave %d/3  |  %d left  |  Nearest %.0f m", g_waveNumber, int(g_wave.size()), nearestFighter());
+        else snprintf(b, sizeof(b), "%s  |  Wave %d/3  |  %d left", gt::densityLabel(g_ferocity), g_waveNumber, int(g_wave.size()));
         drawPanel("GANG WAR", a, b, 0xFF4747FF);
         return;
     }
@@ -264,6 +279,8 @@ void drawHud(int here) {
         snprintf(a, sizeof(a), "%s is attacking %s", gangLabel(g_attacker).c_str(), z.name.c_str());
         if (g_defense == Defense::Notified)
             snprintf(b, sizeof(b), "Get there in %.0f s or lose reputation", std::max(0.f, g_fightTimerMs / 1000.f));
+        else if (g_pending)
+            snprintf(b, sizeof(b), "%d fighting  |  %d incoming  |  %.0f s left", int(g_wave.size()), g_pending, g_fightTimerMs / 1000.f);
         else snprintf(b, sizeof(b), "%d attackers left  |  %.0f s left", int(g_wave.size()), std::max(0.f, g_fightTimerMs / 1000.f));
         drawPanel("UNDER ATTACK", a, b, 0xFF4747FF);
         return;
@@ -283,66 +300,43 @@ void drawHud(int here) {
     snprintf(a, sizeof(a), "%s: %s", z.name.c_str(), owner.empty() ? "Contested" : gangLabel(owner).c_str());
     if (ours) {
         snprintf(b, sizeof(b), "Yours  |  %s %d  rivals %d", gangLabel(g_cfg.playerGang).c_str(), playerStrength(z), enemyStrength(z));
-    } else if (g_provocation > 0.f) {
-        snprintf(b, sizeof(b), "Rival  |  %s %d  %s %d  |  war heat %.1f / 3", gangLabel(owner).c_str(), strengthOf(z, owner),
-                 gangLabel(g_cfg.playerGang).c_str(), playerStrength(z), g_provocation);
-    } else {
-        snprintf(b, sizeof(b), "Rival turf  |  %s %d  %s %d", gangLabel(owner).c_str(), strengthOf(z, owner),
-                 gangLabel(g_cfg.playerGang).c_str(), playerStrength(z));
-    }
+    } else if (!owner.empty()) {
+        snprintf(b, sizeof(b), "%s defense  |  Strength %d  |  Foot soldiers killed %d/%d", gt::densityLabel(zoneDensity(z)),
+                 strengthOf(z, owner), int(z.kills.times.size()), gt::requiredKills);
+    } else snprintf(b, sizeof(b), "No controlling gang");
     drawPanel("TURF", a, b, ours ? 0x22E5D4FF : 0xFF8C42FF);
 }
 
 void drawZones() {
     for (Zone& z : g_zones) {
-        removeBlip(z.blip);
-        removeBlip(z.badge);
-        z.shown.clear();
-        z.volume = 0;
-        std::vector<int> boxes;
-        for (const Part& part : z.parts) {
-            int vol = VOLUME::_CREATE_VOLUME_BY_HASH(
-                joaat("volBox"), vec(part.x, part.y, part.z), vec(0, 0, part.rot), vec(part.sx, part.sy, part.sz));
-            if (vol && vol != -1) {
-                boxes.push_back(vol);
-                g_volumes.push_back(vol);
-            }
-        }
-        if (boxes.empty()) {
-            logf("failed to create volumes for %s", z.id.c_str());
-            continue;
-        }
-        int drawn = boxes[0];
-        if (boxes.size() > 1) {
-            int agg = VOLUME::CREATE_VOLUME_AGGREGATE();
-            if (agg && agg != -1) {
-                g_volumes.push_back(agg);
-                for (int vol : boxes) VOLUME::_ADD_BOUNDS_TO_AGGREGATE_VOLUME(agg, vol);
-                drawn = agg;
-            }
-        }
-        z.volume = drawn;
         z.shown.clear();
         showZone(z);
         logColor(z);
     }
 }
 
-void cleanupWorld() {
+void pauseGangs() {
+    resetWar();
+    clearWeaponRequests();
     clearEnemyMarks();
-    for (Ped p : g_wave) deletePed(p);
-    g_wave.clear();
+    releaseWave();
+    clearInvasionCars();
+    clearPatrol();
     for (Ped p : g_recruits) deletePed(p);
     g_recruits.clear();
     resetCrew();
     for (Zone& z : g_zones) {
         clearZonePeds(z);
-        removeBlip(z.blip);
+        clearFill(z);
         removeBlip(z.badge);
+        z.shown.clear();
+        z.volume = 0;
+        z.active = false;
     }
     for (int vol : g_volumes) VOLUME::DELETE_VOLUME(vol);
     g_volumes.clear();
-    holdPolice(false);
+    forgetVehicles();
+    g_ready = false;
 }
 
 bool worldBusy() {
@@ -355,6 +349,34 @@ bool worldLost() {
         if (z.blip && HUD::DOES_BLIP_EXIST(z.blip)) return false;
     }
     return g_zones[0].blip != 0;
+}
+
+bool worldStillPopulated() {
+    auto live = [](Ped p) { return exists(p); };
+    for (const Zone& z : g_zones) {
+        for (const auto& member : z.peds)
+            if (live(member.ped)) return true;
+        for (Vehicle car : z.cars)
+            if (exists(car)) return true;
+        if (exists(z.bike)) return true;
+    }
+    for (const auto& member : g_wave)
+        if (live(member.ped)) return true;
+    for (Ped recruit : g_recruits)
+        if (live(recruit)) return true;
+    return false;
+}
+
+void rebuildMap() {
+    for (Zone& z : g_zones) {
+        clearFill(z);
+        removeBlip(z.badge);
+        z.volume = 0;
+        z.shown.clear();
+    }
+    for (int vol : g_volumes) VOLUME::DELETE_VOLUME(vol);
+    g_volumes.clear();
+    drawZones();
 }
 
 static std::map<uint64_t, int> g_enemyBlips;
@@ -405,9 +427,9 @@ void tickEnemyMarks() {
     for (const Zone& z : g_zones) {
         std::string owner = dominant(z);
         if (owner.empty() || owner == g_cfg.playerGang) continue;
-        for (Ped p : z.peds) consider(p);
+        for (const auto& member : z.peds) consider(member.ped);
     }
-    for (Ped p : g_wave) consider(p);
+    for (const auto& member : g_wave) consider(member.ped);
     for (auto it = g_enemyBlips.begin(); it != g_enemyBlips.end();) {
         if (live.count(it->first)) {
             ++it;
@@ -419,19 +441,28 @@ void tickEnemyMarks() {
 }
 
 void forgetWorld() {
-    clearEnemyMarks();
-    g_wave.clear();
+    resetWar();
+    clearWeaponRequests();
+    // A false reset used to drop these handles and leave the old gang in the
+    // world. Delete anyone still here before the next spawn.
+    releaseWave();
+    for (Ped recruit : g_recruits) deletePed(recruit);
+    clearInvasionCars();
+    clearPatrol();
+    forgetVehicles();
+    g_enemyBlips.clear();
     g_recruits.clear();
     resetCrew();
     g_volumes.clear();
     for (Zone& z : g_zones) {
-        z.peds.clear();
-        z.cars.clear();
+        clearZonePeds(z);
         z.bike = Vehicle{};
         z.spawned = false;
         z.armedTier = -1;
         z.carFixAt = 0;
         z.heldBy.clear();
+        z.layers.clear();
+        z.refillAt = 0;
         z.blip = 0;
         z.badge = 0;
         z.volume = 0;
@@ -439,11 +470,5 @@ void forgetWorld() {
         z.active = false;
         z.pulse = false;
     }
-    g_offense = Offense::None;
-    g_defense = Defense::None;
-    g_fight = -1;
-    g_attacker.clear();
-    g_savedWanted = -1;
     g_ready = false;
-    logf("save loaded, gang territories will start again");
 }

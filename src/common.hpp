@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include "rules.hpp"
 #include <map>
 #include <random>
 #include <string>
@@ -23,27 +24,18 @@ struct Balance {
     float hornRange = 22.f;
     float crewFightRange = 55.f;
     float recruitRange = 8.f;
-    int gangAreaMin = 21;
-    float provokeStart = 2.1f;
-    float provokeDecayMs = 2000.f;
+    int gangAreaMin = 1;
     float waveGapMs = 4000.f;
     float leaveWarnMs = 10000.f;
     float leaveFailMs = 30000.f;
     float leavePad = 50.f;
     float waveNear = 45.f;
     int waveIgnore = 1;
-    float waveTake = 0.3f;
-    float defendArrive = 70.f;
     int playerCap = 55;
-    int enemyAttackMin = 20;
-    int playerNeighborMin = 16;
     int respectWin = 45;
     int respectLoseDefense = 30;
     int recruitDeathRespect = 5;
-    int strengthSnap = 4;
-    int defendGain = 30;
     int defendSuccess = 10;
-    int killStrength = 5;
     int defenders = 3;
     int recruitNeedRespect = 1;
     int recruitMax = 7;
@@ -54,10 +46,9 @@ struct Balance {
     float spawnRange = 220.f;
     float despawnRange = 280.f;
     float startRespect = 20.f;
-    float claimHoldMs = 20000.f;
 };
 
-enum class Offense { None, Pre1, Wave1, Pre2, Wave2, Pre3, Wave3, Claim };
+enum class Offense { None, Waiting, Fighting };
 enum class Defense { None, Notified, Fighting };
 
 struct Part {
@@ -74,6 +65,11 @@ struct Gang {
     std::vector<uint32_t> weapons;
 };
 
+struct TurfMember {
+    Ped ped;
+    bool onFoot = true; // street spawn; updated while alive, before death/ejection
+};
+
 struct Zone {
     std::string id, infoId, name;
     bool warEligible = true;
@@ -82,12 +78,16 @@ struct Zone {
     std::vector<Part> parts;
     int volume = 0;
     int blip = 0;
+    std::vector<int> layers;
+    gt::KillWindow kills;
+    uint64_t refillAt = 0;
+    int carDay = -1;
     int badge = 0;
     bool active = false;
     bool pulse = false;
     bool spawned = false;
     std::string shown;
-    std::vector<Ped> peds;
+    std::vector<TurfMember> peds;
     std::vector<Vehicle> cars;
     Vehicle bike;
     int armedTier = -1;
@@ -102,7 +102,7 @@ struct Config {
     float zoneCheck = 0.5f;
     float spawnRange = 220.f;
     float despawnRange = 280.f;
-    float neighborDist = 80.f;
+    float neighborDist = 90.f;
     float attackMinMs = 90000.f;
     float attackMaxMs = 180000.f;
     float incomeEvery = 20.f;
@@ -118,23 +118,26 @@ extern Balance g_bal;
 extern std::map<std::string, Gang> g_gangs;
 extern std::vector<Zone> g_zones;
 extern std::vector<int> g_volumes;
-extern std::vector<Ped> g_wave;
+struct WaveMember {
+    Ped ped;
+    Vector3 lastPosition;
+    float checkMs = 0;
+    float strandedMs = 0;
+};
+extern std::vector<WaveMember> g_wave;
 extern std::vector<Ped> g_recruits;
-extern std::map<uint64_t, bool> g_counted;
-extern std::map<uint64_t, std::string> g_hurt;
 extern Offense g_offense;
 extern Defense g_defense;
 extern int g_fight;
 extern std::string g_attacker;
-extern float g_provocation;
 extern int g_ferocity;
-extern float g_difficulty;
+extern int g_pending;
+extern int g_waveNumber;
 extern float g_waveWait;
 extern float g_leaveMs;
 extern bool g_leaveWarned;
 extern float g_nextAttackMs;
 extern float g_fightTimerMs;
-extern float g_claimMs;
 extern float g_respect;
 extern int g_cash;
 extern float g_territoryPct;
@@ -161,18 +164,13 @@ int enemyStrength(const Zone& z);
 bool playerControls(const Zone& z);
 std::string dominant(const Zone& z);
 std::string leadingGang(const Zone& z);
-std::string strongestRival(const Zone& z);
 int zonesHeld(const std::string& gang);
 int clampByte(int n);
-int playerGain(Zone& z, float removeMult);
-void enemyGain(Zone& z, const std::string& gang, int amount);
 void defendSuccess(Zone& z);
 void recompute();
 std::string gangLabel(const std::string& id);
 
 uint32_t weaponHash(const std::string& name);
-uint32_t waveWeapon(int ferocity, int index);
-uint32_t defendWeapon(int index);
 int respectTier();
 int zoneCarCount();
 int zoneBikeCount();
@@ -187,18 +185,21 @@ float dist2(float ax, float ay, float bx, float by);
 void deletePed(Ped p);
 void deleteVehicle(Vehicle v);
 void enroll(Ped p, uint32_t group, bool friendly);
+bool grantGun(Ped p, uint32_t weapon, bool equip);
+void clearWeaponRequests();
 void arm(Ped p, uint32_t weapon, int accuracy);
 void attack(Ped p, Ped player, uint32_t group);
 void fightGang(Ped p, Ped target);
 void holdPolice(bool on);
 void tickCombat(Ped player, int current);
-void tickPolice(Ped player, int current);
 bool pressingHorn(Ped player);
 Vehicle playerVehicle(Ped player);
 bool inVehicle(Ped p);
 void resetCrew();
 bool worldBusy();
 bool worldLost();
+bool worldStillPopulated();
+void rebuildMap();
 void forgetWorld();
 void resetBalance();
 void applyBalance();
@@ -225,21 +226,45 @@ void refreshMaps();
 void setupMapLooks();
 void drawHud(int here);
 void drawZones();
-void cleanupWorld();
 
 bool loadData();
 void loadSave();
 void saveNow();
 
+bool spawnOne(uint64_t model, uint64_t fallback, Vector3 pos, Ped* out);
+bool groundZ(float x, float y, float fromZ, float* z);
+bool inWater(float x, float y, float ground);
+bool streetSpot(const Zone& zone, float playerZ, Vector3& spot, bool& requested);
+bool ambientSpot(const Zone& zone, const Vector3& player, int index, Vector3& spot);
+bool validPedLevel(Ped ped, float playerZ);
+bool spawnStreetPed(uint64_t model, uint64_t fallback, Vector3 spot, Ped* out);
+bool placeCar(Zone& z, int index, const char* model, Vehicle* out, const std::string& owner);
+const char* gangCar(int index);
+void unregisterGangCar(Vehicle car);
+void registerGangCar(Vehicle car, const std::string& gang, bool bike);
+void retireGangCar(Vehicle car, bool despawnMoving = false);
+bool nearEventCar(float x, float y);
 void clearZonePeds(Zone& z);
-void spawnAmbient(Zone& z);
-void spawnWave(bool defend);
+void spawnAmbient(Zone& z, const Vector3& player);
+void spawnWave(bool defend, const Vector3& pos, bool allowVisible);
+bool waveDone(Ped player, const Vector3& pos, int allowedStrays, float dtMs);
+void spawnInvasionCars();
+void clearInvasionCars();
+void tryPatrol();
+void tickVehicles(Ped player, const Vector3& pos, float dtMs);
+void clearPatrol();
+void forgetVehicles();
+void clearPaintCache();
+void resetWar();
+void pauseGangs();
+int zoneDensity(const Zone& z);
 void releaseWave();
 void tickPop(const Vector3& pos);
 
 void tickOffense(Ped player, const Vector3& pos, float dtMs);
 void tickDefense(Ped player, const Vector3& pos, float dtMs);
-void scanKills(Ped player, int current);
+float rollAttackDelay();
+void scanKills(Ped player, int current, uint32_t timer);
 
 int recruitCap();
 void tickRecruit(Ped player, int current);

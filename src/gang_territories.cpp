@@ -4,17 +4,27 @@
 #include "common.hpp"
 
 #include <algorithm>
-#include <random>
+#include <cstring>
+
+static bool missionActive() {
+    // VISE 1.0.2.1 MISC::SET_MISSION_FLAG (0x37A6A63FE57FA549) writes this
+    // byte. The vendored SDK's identically named function sets ped swap instead.
+    static const volatile uint8_t* flag = []() -> const volatile uint8_t* {
+        const auto* base = static_cast<const uint8_t*>(getGameBase());
+        constexpr uint8_t setter[] = {0x88, 0x0D, 0x4A, 0xB0, 0xFA, 0x05, 0xC3};
+        if (base && getGameVersion() == 1794606036 &&
+            std::memcmp(base + 0x03E95DE8, setter, sizeof(setter)) == 0)
+            return base + 0x09E40E38;
+        logf("Mission flag unavailable; using mission HUD detection");
+        return nullptr;
+    }();
+    return flag ? *flag != 0 : vh::invoke<bool>(0x2500C6A2BC6DF401ull);
+}
 
 static void mainFiber() {
-    uint64_t last = nowMs();
+    bool suspended = false;
     while (true) {
         WAIT(0);
-        uint64_t now = nowMs();
-        float dt = float(now - last) / 1000.f;
-        last = now;
-        if (dt <= 0.f || dt > 0.25f) dt = 0.016f;
-
         Ped player = me();
         if (!player.valid()) continue;
         Vector3 pos = coords(player);
@@ -23,34 +33,63 @@ static void mainFiber() {
 
         static int lastTimer = 0;
         int timer = MISC::GET_GAME_TIMER();
-        if (g_ready && lastTimer && timer + 1000 < lastTimer) forgetWorld();
+        const int64_t elapsed = int64_t(timer) - lastTimer;
+        const bool timerJump = g_ready && elapsed < -1000;
+        float dt = elapsed > 0 && elapsed <= 1000 ? float(elapsed) / 1000.f : 0.f;
         lastTimer = timer;
-        if (worldLost()) forgetWorld();
+        const bool blipsGone = worldLost();
+        switch (gt::recoverWorld(timerJump, blipsGone, worldStillPopulated())) {
+            case gt::Recover::Redraw: {
+                static uint64_t redrawAt = 0;
+                if (nowMs() >= redrawAt) {
+                    redrawAt = nowMs() + 1000;
+                    logf("territory blips missing, redrawing the map");
+                    rebuildMap();
+                }
+                break;
+            }
+            case gt::Recover::Forget:
+                logf("%s, gang territories will start again", timerJump ? "game timer jumped" : "world blips gone");
+                forgetWorld();
+                break;
+            case gt::Recover::None:
+                if (timerJump) logf("game timer jumped, gang still present");
+                break;
+        }
 
+        if (!g_cfg.gangsActive || missionActive()) {
+            if (!suspended) {
+                pauseGangs();
+                suspended = true;
+                logf("Gang activity suspended");
+            }
+            continue;
+        }
+        if (suspended) {
+            suspended = false;
+            g_nextAttackMs = std::max(g_nextAttackMs, gt::missionGraceMs);
+            g_dirty = true;
+            dt = 0;
+            logf("Gang activity resumed; rival attacks blocked for five minutes");
+        }
         if (!g_ready) {
             logf("player at (%.1f, %.1f, %.1f)", pos.x, pos.y, pos.z);
             drawZones();
             recompute();
-            if (g_nextAttackMs <= 0) {
-                std::uniform_real_distribution<float> dist(g_cfg.attackMinMs, g_cfg.attackMaxMs);
-                g_nextAttackMs = dist(g_rng);
-            }
+            if (g_nextAttackMs <= 0) g_nextAttackMs = rollAttackDelay();
             logf("territory %.0f%% %s=%d", g_territoryPct * 100.f, g_cfg.playerGang.c_str(), zonesHeld(g_cfg.playerGang));
             g_ready = true;
             continue;
         }
 
         int current = smallestZone(pos);
-        g_provocation = std::max(0.f, g_provocation - (dt * 1000.f) / g_bal.provokeDecayMs);
-        scanKills(player, current);
-        if (g_cfg.gangsActive) {
-            tickOffense(player, pos, dt * 1000.f);
-            tickDefense(player, pos, dt * 1000.f);
-        }
+        scanKills(player, current, uint32_t(timer));
+        if (g_offense != Offense::None) tickOffense(player, pos, dt * 1000.f);
+        else tickDefense(player, pos, dt * 1000.f);
         tickPop(pos);
+        tickVehicles(player, pos, dt * 1000.f);
         tickRecruit(player, current);
         tickCombat(player, current);
-        tickPolice(player, current);
         setupMapLooks();
         refreshMaps();
         tickEnemyMarks();

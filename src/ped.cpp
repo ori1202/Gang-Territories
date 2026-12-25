@@ -1,5 +1,7 @@
 #include "common.hpp"
 
+#include <algorithm>
+
 Ped me() { return PLAYER::PLAYER_PED_ID(); }
 
 bool exists(const Ped& p) { return p.valid() && ENTITY::DOES_ENTITY_EXIST(p); }
@@ -76,11 +78,45 @@ Vehicle playerVehicle(Ped player) {
     return veh;
 }
 
-void arm(Ped p, uint32_t weapon, int accuracy) {
-    if (weapon) {
-        giveWeapon(p, weapon);
-        WEAPON::SET_CURRENT_PED_WEAPON(p, weapon, TRUE, 0, FALSE, FALSE, 0);
+namespace {
+struct EquipRequest {
+    Ped ped;
+    uint32_t weapon;
+    uint64_t expires;
+};
+std::vector<EquipRequest> requests;
+}
+
+void clearWeaponRequests() { requests.clear(); }
+
+bool grantGun(Ped p, uint32_t weapon, bool equip) {
+    if (!weapon) return false;
+    if (giveWeapon(p, weapon)) {
+        if (equip) WEAPON::SET_CURRENT_PED_WEAPON(p, weapon, TRUE, 0, FALSE, FALSE, 0);
+        return true;
     }
+    // VISE::_GIVE_ITEM_TO_PED is asynchronous on the compatibility bridge.
+    // Only NPCs may replace an occupied inventory slot.
+    constexpr uint64_t giveItem = 0x5649534547495631ull;
+    if (!nativeExists(giveItem) || vh::invoke<int>(giveItem, p, weapon, 1, equip ? 2 : 0) != 1) return false;
+    if (equip) requests.push_back({p, weapon, nowMs() + 5000});
+    return true;
+}
+
+static void equipReadyGuns() {
+    static uint64_t checkAt = 0;
+    if (requests.empty() || nowMs() < checkAt) return;
+    checkAt = nowMs() + 200;
+    requests.erase(std::remove_if(requests.begin(), requests.end(), [](const EquipRequest& r) {
+        if (!exists(r.ped) || ENTITY::IS_ENTITY_DEAD(r.ped)) return true;
+        if (!WEAPON::HAS_PED_GOT_WEAPON(r.ped, r.weapon, 0, FALSE)) return nowMs() >= r.expires;
+        WEAPON::SET_CURRENT_PED_WEAPON(r.ped, r.weapon, TRUE, 0, FALSE, FALSE, 0);
+        return true;
+    }), requests.end());
+}
+
+void arm(Ped p, uint32_t weapon, int accuracy) {
+    if (!grantGun(p, weapon, true)) logf("could not give weapon %08X", weapon);
     if (accuracy > 0) PED::SET_PED_ACCURACY(p, accuracy);
 }
 
@@ -107,67 +143,15 @@ bool inVehicle(Ped p) {
 }
 
 void holdPolice(bool on) {
-    Ped player = me();
     if (on) {
-        if (g_savedWanted < 0) {
-            g_savedWanted = PLAYER::GET_MAX_WANTED_LEVEL();
-            PED::SET_CREATE_RANDOM_COPS(FALSE);
-        }
-        PLAYER::SET_MAX_WANTED_LEVEL(0);
-        PLAYER::CLEAR_PLAYER_WANTED_LEVEL(player);
-        PLAYER::SET_POLICE_IGNORE_PLAYER(player, TRUE);
-        LAW::_SET_PED_LAW_BEHAVIOUR(player, 0);
-        for (Ped recruit : g_recruits) {
-            if (!killed(recruit)) LAW::_SET_PED_LAW_BEHAVIOUR(recruit, 0);
-        }
+        if (g_savedWanted < 0) g_savedWanted = PLAYER::GET_MAX_WANTED_LEVEL();
+        // Cap escalation, not the pursuit itself. Let stars fall naturally.
+        const int stars = PLAYER::GET_PLAYER_WANTED_LEVEL(me());
+        if (stars >= 0 && stars < PLAYER::GET_MAX_WANTED_LEVEL()) PLAYER::SET_MAX_WANTED_LEVEL(stars);
     } else if (g_savedWanted >= 0) {
         PLAYER::SET_MAX_WANTED_LEVEL(g_savedWanted);
-        PED::SET_CREATE_RANDOM_COPS(TRUE);
-        PLAYER::SET_POLICE_IGNORE_PLAYER(player, FALSE);
         g_savedWanted = -1;
     }
-}
-
-static bool rivalNear(Ped player, float range) {
-    Vector3 pc = coords(player);
-    float r2 = range * range;
-    auto hostile = [&](Ped p) {
-        if (killed(p)) return false;
-        Vector3 c = coords(p);
-        return dist2(c.x, c.y, pc.x, pc.y) <= r2;
-    };
-    for (const Zone& z : g_zones) {
-        if (dominant(z) == g_cfg.playerGang) continue;
-        for (Ped p : z.peds)
-            if (hostile(p)) return true;
-    }
-    for (Ped p : g_wave)
-        if (hostile(p)) return true;
-    return false;
-}
-
-void tickPolice(Ped player, int current) {
-    bool fight = g_offense != Offense::None || g_defense == Defense::Fighting;
-    if (!fight && current >= 0) {
-        std::string owner = dominant(g_zones[current]);
-        if (!owner.empty() && owner != g_cfg.playerGang) fight = rivalNear(player, g_bal.crewFightRange);
-    }
-    if (!fight) {
-        for (Ped recruit : g_recruits) {
-            if (killed(recruit)) continue;
-            for (const Zone& z : g_zones) {
-                if (dominant(z) == g_cfg.playerGang) continue;
-                for (Ped p : z.peds) {
-                    if (!killed(p) && PED::IS_PED_IN_COMBAT(recruit, p)) fight = true;
-                }
-            }
-            for (Ped p : g_wave) {
-                if (!killed(p) && PED::IS_PED_IN_COMBAT(recruit, p)) fight = true;
-            }
-        }
-    }
-    if (!fight && rivalNear(player, g_bal.crewFightRange) && !g_recruits.empty()) fight = true;
-    holdPolice(fight);
 }
 
 static Ped fightTarget(Ped enemy, Ped player) {
@@ -187,13 +171,15 @@ static Ped fightTarget(Ped enemy, Ped player) {
 }
 
 void tickCombat(Ped player, int current) {
+    equipReadyGuns();
     if (current >= 0) {
         Zone& z = g_zones[current];
         std::string owner = dominant(z);
         if (owner != g_cfg.playerGang) {
             auto it = g_gangs.find(owner);
             uint32_t group = it == g_gangs.end() ? 0 : it->second.group;
-            for (Ped p : z.peds) {
+            for (const auto& member : z.peds) {
+                Ped p = member.ped;
                 if (killed(p)) continue;
                 Ped target = fightTarget(p, player);
                 if (!PED::IS_PED_IN_COMBAT(p, target)) {
@@ -208,7 +194,8 @@ void tickCombat(Ped player, int current) {
     }
     auto it = g_gangs.find(g_attacker);
     uint32_t group = it == g_gangs.end() ? 0 : it->second.group;
-    for (Ped p : g_wave) {
+    for (const auto& member : g_wave) {
+        Ped p = member.ped;
         if (killed(p)) continue;
         Ped target = fightTarget(p, player);
         if (!PED::IS_PED_IN_COMBAT(p, target)) attack(p, target, group);

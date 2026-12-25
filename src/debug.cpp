@@ -44,7 +44,6 @@ static std::vector<Row> makeRows() {
     std::vector<Row> rows;
     addFloat(rows, "Respect", &g_respect, 1.f, 0.f, 200.f);
     addFloat(rows, "Start respect", &g_bal.startRespect, 1.f, 0.f, 80.f);
-    addFloat(rows, "Claim hold ms", &g_bal.claimHoldMs, 1000.f, 3000.f, 120000.f);
     rows.push_back({"Cash", nullptr, &g_cash, 50.f, 0.f, 100000.f, {}, {}});
     for (Zone& z : g_zones) {
         for (const auto& [id, gang] : g_gangs) {
@@ -59,17 +58,12 @@ static std::vector<Row> makeRows() {
             rows.push_back(row);
         }
     }
-    addInt(rows, "Kill strength", &g_bal.killStrength, 1.f, 0.f, 50.f);
-    addFloat(rows, "War heat start", &g_bal.provokeStart, 0.1f, 0.5f, 10.f);
-    addFloat(rows, "War heat decay ms", &g_bal.provokeDecayMs, 100.f, 200.f, 10000.f);
     addFloat(rows, "Wave gap ms", &g_bal.waveGapMs, 500.f, 1000.f, 30000.f);
-    addFloat(rows, "Wave take", &g_bal.waveTake, 0.05f, 0.05f, 1.f);
     addFloat(rows, "Wave near", &g_bal.waveNear, 1.f, 10.f, 120.f);
-    addInt(rows, "Wave ignore", &g_bal.waveIgnore, 1.f, 0.f, 5.f);
+    addInt(rows, "Wave ignore", &g_bal.waveIgnore, 1.f, 0.f, 1.f);
     addInt(rows, "Defenders", &g_bal.defenders, 1.f, 1.f, 12.f);
     addInt(rows, "Gang area min", &g_bal.gangAreaMin, 1.f, 1.f, 80.f);
     addInt(rows, "Player cap", &g_bal.playerCap, 1.f, 10.f, 255.f);
-    addInt(rows, "Strength snap", &g_bal.strengthSnap, 1.f, 0.f, 20.f);
     addInt(rows, "Respect win", &g_bal.respectWin, 1.f, 0.f, 100.f);
     addInt(rows, "Respect lose defense", &g_bal.respectLoseDefense, 1.f, 0.f, 100.f);
     addInt(rows, "Recruit death respect", &g_bal.recruitDeathRespect, 1.f, 0.f, 50.f);
@@ -82,10 +76,6 @@ static std::vector<Row> makeRows() {
     addFloat(rows, "Income every s", &g_bal.incomeEvery, 5.f, 5.f, 600.f);
     addFloat(rows, "Attack min ms", &g_bal.attackMinMs, 10000.f, 10000.f, 3600000.f);
     addFloat(rows, "Attack max ms", &g_bal.attackMaxMs, 10000.f, 10000.f, 3600000.f);
-    addInt(rows, "Enemy attack min", &g_bal.enemyAttackMin, 1.f, 1.f, 80.f);
-    addInt(rows, "Player neighbor min", &g_bal.playerNeighborMin, 1.f, 1.f, 80.f);
-    addFloat(rows, "Defend arrive", &g_bal.defendArrive, 5.f, 10.f, 200.f);
-    addInt(rows, "Defend gain", &g_bal.defendGain, 1.f, 0.f, 80.f);
     addInt(rows, "Defend success", &g_bal.defendSuccess, 1.f, 0.f, 40.f);
     addFloat(rows, "Leave warn ms", &g_bal.leaveWarnMs, 1000.f, 1000.f, 60000.f);
     addFloat(rows, "Leave fail ms", &g_bal.leaveFailMs, 1000.f, 2000.f, 120000.f);
@@ -137,26 +127,18 @@ void loadBalance() {
     takeF("crew_fight_range", g_bal.crewFightRange);
     takeF("recruit_range", g_bal.recruitRange);
     takeI("gang_area_min", g_bal.gangAreaMin);
-    takeF("provoke_start", g_bal.provokeStart);
-    takeF("provoke_decay_ms", g_bal.provokeDecayMs);
     takeF("wave_gap_ms", g_bal.waveGapMs);
     takeF("leave_warn_ms", g_bal.leaveWarnMs);
     takeF("leave_fail_ms", g_bal.leaveFailMs);
     takeF("leave_pad", g_bal.leavePad);
     takeF("wave_near", g_bal.waveNear);
     takeI("wave_ignore", g_bal.waveIgnore);
-    takeF("wave_take", g_bal.waveTake);
-    takeF("defend_arrive", g_bal.defendArrive);
+    g_bal.waveIgnore = std::clamp(g_bal.waveIgnore, 0, 1);
     takeI("player_cap", g_bal.playerCap);
-    takeI("enemy_attack_min", g_bal.enemyAttackMin);
-    takeI("player_neighbor_min", g_bal.playerNeighborMin);
     takeI("respect_win", g_bal.respectWin);
     takeI("respect_lose_defense", g_bal.respectLoseDefense);
     takeI("recruit_death_respect", g_bal.recruitDeathRespect);
-    takeI("strength_snap", g_bal.strengthSnap);
-    takeI("defend_gain", g_bal.defendGain);
     takeI("defend_success", g_bal.defendSuccess);
-    takeI("kill_strength", g_bal.killStrength);
     takeI("defenders", g_bal.defenders);
     takeI("recruit_need_respect", g_bal.recruitNeedRespect);
     takeI("recruit_max", g_bal.recruitMax);
@@ -176,26 +158,17 @@ void saveBalance() {
        << "  \"crew_fight_range\": " << g_bal.crewFightRange << ",\n"
        << "  \"recruit_range\": " << g_bal.recruitRange << ",\n"
        << "  \"gang_area_min\": " << g_bal.gangAreaMin << ",\n"
-       << "  \"provoke_start\": " << g_bal.provokeStart << ",\n"
-       << "  \"provoke_decay_ms\": " << g_bal.provokeDecayMs << ",\n"
        << "  \"wave_gap_ms\": " << g_bal.waveGapMs << ",\n"
        << "  \"leave_warn_ms\": " << g_bal.leaveWarnMs << ",\n"
        << "  \"leave_fail_ms\": " << g_bal.leaveFailMs << ",\n"
        << "  \"leave_pad\": " << g_bal.leavePad << ",\n"
        << "  \"wave_near\": " << g_bal.waveNear << ",\n"
        << "  \"wave_ignore\": " << g_bal.waveIgnore << ",\n"
-       << "  \"wave_take\": " << g_bal.waveTake << ",\n"
-       << "  \"defend_arrive\": " << g_bal.defendArrive << ",\n"
        << "  \"player_cap\": " << g_bal.playerCap << ",\n"
-       << "  \"enemy_attack_min\": " << g_bal.enemyAttackMin << ",\n"
-       << "  \"player_neighbor_min\": " << g_bal.playerNeighborMin << ",\n"
        << "  \"respect_win\": " << g_bal.respectWin << ",\n"
        << "  \"respect_lose_defense\": " << g_bal.respectLoseDefense << ",\n"
        << "  \"recruit_death_respect\": " << g_bal.recruitDeathRespect << ",\n"
-       << "  \"strength_snap\": " << g_bal.strengthSnap << ",\n"
-       << "  \"defend_gain\": " << g_bal.defendGain << ",\n"
        << "  \"defend_success\": " << g_bal.defendSuccess << ",\n"
-       << "  \"kill_strength\": " << g_bal.killStrength << ",\n"
        << "  \"defenders\": " << g_bal.defenders << ",\n"
        << "  \"recruit_need_respect\": " << g_bal.recruitNeedRespect << ",\n"
        << "  \"recruit_max\": " << g_bal.recruitMax << ",\n"

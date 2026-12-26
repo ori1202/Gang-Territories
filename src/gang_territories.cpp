@@ -1,5 +1,5 @@
 // Gang Territories plugin entry. Tick order lives here; the work is in the other src files.
-// Data: GangTerritories/gang_territories.json beside this plugin.
+// Data: GangTerritories/gang_territories.json beside this plugin, or the copy built into the ASI.
 
 #include "common.hpp"
 

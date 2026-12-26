@@ -2,6 +2,12 @@
 
 Gang Territories is still a beta. Each release is a GitHub prerelease.
 
+## v0.4.1 — 2026-12-26
+
+- Gang and zone data is built into `GangTerritories.asi`. Installing the plugin is enough.
+- If `plugins/GangTerritories/gang_territories.json` is missing, the plugin writes that file on the first start.
+- A JSON file already in that folder is used instead of the built-in copy.
+
 ## v0.4.0 — 2026-12-26
 
 - Key Lento uses the drawn regions. Each zone is up to three touching cover boxes.

@@ -6,7 +6,7 @@
 ./build.sh
 ```
 
-`build.sh` compiles the C++ files in `src/` with llvm-mingw and links ViceHook. The output is `build/GangTerritories.asi`.
+`build.sh` compiles the C++ files in `src/` with llvm-mingw, builds `data/gang_territories.json` into the plugin, and links ViceHook. The output is `build/GangTerritories.asi`.
 
 ```bash
 ./build.sh dev

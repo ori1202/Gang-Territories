@@ -10,12 +10,7 @@ This mod is still a beta.
 
 ## Files
 
-Build the plugin with `./build.sh`, then copy:
-
-| From | To |
-|---|---|
-| `build/GangTerritories.asi` | `plugins/GangTerritories.asi` |
-| `data/gang_territories.json` | `plugins/GangTerritories/gang_territories.json` |
+Build the plugin with `./build.sh`, then copy `build/GangTerritories.asi` to `plugins/GangTerritories.asi`. The gang and zone data is inside the plugin. If `plugins/GangTerritories/gang_territories.json` is missing, the plugin writes that file on the first start. A file already in that folder is used instead of the built-in copy.
 
 On Vodka the plugin folder is `~/.local/share/vodka/app/plugins/`.
 

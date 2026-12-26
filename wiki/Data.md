@@ -1,6 +1,6 @@
 # Data
 
-Zone and gang data lives in `data/gang_territories.json`.
+Zone and gang data lives in `data/gang_territories.json` and is built into `GangTerritories.asi`. A `plugins/GangTerritories/gang_territories.json` file overrides that built-in copy.
 
 ## Config
 

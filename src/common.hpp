@@ -162,6 +162,7 @@ uint32_t joaat(const char* s);
 uint64_t modelKey(const std::string& name);
 std::string readFile(const std::wstring& path);
 bool writeFile(const std::wstring& path, const std::string& text);
+const char* embeddedTerritories();
 
 int strengthOf(const Zone& z, const std::string& gang);
 int strengthSum(const Zone& z);

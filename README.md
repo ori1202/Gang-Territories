@@ -38,12 +38,9 @@ That writes `build/GangTerritories.dev.asi`. In game, F3 opens the balance windo
 
 ## Install
 
-Copy these into the game's ViceHook folders:
+Copy `build/GangTerritories.asi` to `plugins/GangTerritories.asi`. The gang and zone data is inside the plugin. If `plugins/GangTerritories/gang_territories.json` is missing, the plugin writes that file on the first start. A file already in that folder is used instead of the built-in copy.
 
-- `build/GangTerritories.asi` → `plugins/GangTerritories.asi`
-- `data/gang_territories.json` → `plugins/GangTerritories/gang_territories.json`
-
-On Vodka those folders live under `~/.local/share/vodka/app/plugins/`.
+On Vodka the plugin folder is `~/.local/share/vodka/app/plugins/`.
 
 The plugin writes its log to `plugins/GangTerritories.log` and its save to `plugins/GangTerritories/save.json`. Restart the game after replacing the plugin.
 

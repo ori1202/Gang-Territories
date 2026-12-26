@@ -17,10 +17,23 @@ if [ "$MODE" = "dev" ] || [ "${DEV:-}" = "1" ]; then
   OUT="$ROOT/build/GangTerritories.dev.asi"
 fi
 mkdir -p "$ROOT/build"
+python3 - "$ROOT/data/gang_territories.json" "$ROOT/build/embedded_data.cpp" <<'PY'
+import pathlib, sys
+src, dst = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+text = src.read_text()
+if ")GTJSON\"" in text:
+    raise SystemExit("gang_territories.json contains the embed delimiter")
+dst.write_text(
+    '#include "common.hpp"\n\n'
+    'const char* embeddedTerritories() {\n'
+    '    return R"GTJSON(\n' + text + ')GTJSON";\n'
+    '}\n'
+)
+PY
 "$CXX" -shared -O2 -std=c++17 -static -fvisibility=hidden -DNOMINMAX -DWIN32_LEAN_AND_MEAN \
   "${DEVFLAGS[@]}" \
   -I"$SDK/inc" -I"$ROOT/src" -I"$ROOT/third_party/vise" \
-  "${SRC[@]}" \
+  "${SRC[@]}" "$ROOT/build/embedded_data.cpp" \
   "$SDK/lib/ViceHook.lib" \
   -o "$OUT" -luser32 -lgdi32
 echo "OK: $OUT"

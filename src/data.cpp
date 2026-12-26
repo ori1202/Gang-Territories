@@ -8,7 +8,13 @@
 #include <sstream>
 
 bool loadData() {
-    std::string text = readFile(g_dir + L"\\GangTerritories\\gang_territories.json");
+    std::wstring path = g_dir + L"\\GangTerritories\\gang_territories.json";
+    std::string text = readFile(path);
+    if (text.empty()) {
+        text = embeddedTerritories();
+        logf("using gang territories data built into the plugin");
+        if (writeFile(path, text)) logf("wrote GangTerritories/gang_territories.json");
+    }
     Json root;
     if (text.empty() || !jsonParse(text, root) || root.type != Json::OBJ) {
         logf("missing GangTerritories/gang_territories.json");

@@ -2,6 +2,15 @@
 
 Gang Territories is still a beta. Each release is a GitHub prerelease.
 
+## v0.4.0 — 2026-12-26
+
+- Key Lento uses the drawn regions. Each zone is up to three touching cover boxes.
+- Jason's House starts as San4San. The other Key Lento zones start under rival gangs.
+- Gang cars spawn on roads inside the zone's car polygon.
+- Rival gangs try to take San4San turf every 30 to 50 minutes.
+- A leftover attack delay shorter than 30 minutes is rolled again when a save loads.
+- The dev build can draw polygons, show their cover as police event zones, and fly with noclip.
+
 ## v0.3.0 — 2026-12-26
 
 - Gang wars start after three kills of rival members who are on foot, within five minutes, in that enemy zone. The player can be on foot or in a car. Patrol crews do not count.

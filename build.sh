@@ -8,12 +8,12 @@ MODE="${1:-}"
 DEVFLAGS=()
 OUT="$ROOT/build/GangTerritories.asi"
 SRC=("$ROOT/src/gang_territories.cpp" "$ROOT/src/state.cpp" "$ROOT/src/log.cpp" "$ROOT/src/info.cpp"
-     "$ROOT/src/ped.cpp" "$ROOT/src/zones.cpp" "$ROOT/src/data.cpp" "$ROOT/src/map.cpp"
+     "$ROOT/src/ped.cpp" "$ROOT/src/zones.cpp" "$ROOT/src/grid.cpp" "$ROOT/src/data.cpp" "$ROOT/src/map.cpp"
      "$ROOT/src/spawn.cpp" "$ROOT/src/placement.cpp" "$ROOT/src/waves.cpp" "$ROOT/src/vehicles.cpp"
      "$ROOT/src/war.cpp" "$ROOT/src/gt_rules.cpp" "$ROOT/src/recruit.cpp")
 if [ "$MODE" = "dev" ] || [ "${DEV:-}" = "1" ]; then
   DEVFLAGS=(-DGT_DEV)
-  SRC+=("$ROOT/src/debug.cpp")
+  SRC+=("$ROOT/src/debug.cpp" "$ROOT/src/poly_draw.cpp" "$ROOT/src/cheat.cpp")
   OUT="$ROOT/build/GangTerritories.dev.asi"
 fi
 mkdir -p "$ROOT/build"

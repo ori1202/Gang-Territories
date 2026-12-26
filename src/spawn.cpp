@@ -258,16 +258,15 @@ static void paintGangCar(Vehicle car, const Zone& z, const std::string& owner) {
 }
 
 static bool approvedSpawnGround(const Zone& z, float x, float y, float* ground) {
-    float street = z.parts[0].z;
+    float street = z.parts.empty() ? z.zoneZ : z.parts[0].z;
     float high = 0.f, low = 0.f;
     bool gotHigh = groundZ(x, y, street + 40.f, &high);
     bool gotLow = groundZ(x, y, street + 2.5f, &low);
     float gz = 0.f;
     if (gotLow && (!gotHigh || high > low + 2.8f)) gz = low;
     else if (gotHigh) gz = high;
-    else return false;
+    else if (!groundZ(x, y, 80.f, &gz)) return false;
     if (inWater(x, y, gz)) return false;
-    if (gz > street + 6.f || gz < street - 6.f) return false;
     *ground = gz;
     return true;
 }
@@ -314,9 +313,7 @@ static bool roadNode(const Vector3& probe, Vector3* pos, float* heading) {
 
 static bool acceptRoadSpot(const Zone& z, const Vector3& road, float heading, Vehicle skip, Vector3* pos,
                            float* face) {
-    Vector3 center = zoneCenter(z);
-    float reach = std::max(90.f, zoneRadius(z) + 12.f);
-    if (dist2(road.x, road.y, center.x, center.y) > reach * reach) return false;
+    if (!inCarArea(z, road.x, road.y)) return false;
     float gz = 0.f;
     if (!approvedSpawnGround(z, road.x, road.y, &gz)) return false;
     if (std::fabs(gz - road.z) > 3.5f) return false;
@@ -328,8 +325,28 @@ static bool acceptRoadSpot(const Zone& z, const Vector3& road, float heading, Ve
 
 static bool findCarSpot(const Zone& z, int index, Vector3* pos, float* heading) {
     std::vector<Vector3> probes;
-    probes.push_back(zoneCenter(z));
-    for (const Part& part : z.parts) probes.push_back(vec(part.x, part.y, part.z));
+    const std::vector<GridPoint>& area = z.carPoly.size() >= 3 ? z.carPoly : z.polygon;
+    if (area.size() >= 3) {
+        float cx = 0.f, cy = 0.f, minX = area[0].x, maxX = area[0].x, minY = area[0].y, maxY = area[0].y;
+        for (const GridPoint& p : area) {
+            cx += p.x;
+            cy += p.y;
+            minX = std::min(minX, p.x);
+            maxX = std::max(maxX, p.x);
+            minY = std::min(minY, p.y);
+            maxY = std::max(maxY, p.y);
+            probes.push_back(vec(p.x, p.y, z.zoneZ));
+        }
+        probes.push_back(vec(cx / float(area.size()), cy / float(area.size()), z.zoneZ));
+        for (float y = minY; y <= maxY; y += 28.f) {
+            for (float x = minX; x <= maxX; x += 28.f) {
+                if (inPolygon(area, x, y)) probes.push_back(vec(x, y, z.zoneZ));
+            }
+        }
+    } else {
+        probes.push_back(zoneCenter(z));
+        for (const Part& part : z.parts) probes.push_back(vec(part.x, part.y, part.z));
+    }
     int start = 1 + (index % 4);
     for (const Vector3& probe : probes) {
         for (int n = start; n < start + 16; ++n) {
@@ -364,7 +381,18 @@ static bool findCarSpot(const Zone& z, int index, Vector3* pos, float* heading) 
 }
 
 static bool randomRoadArea(const Zone& z, Vector3* pos, float* heading) {
+    const std::vector<GridPoint>& area = z.carPoly.size() >= 3 ? z.carPoly : z.polygon;
     Vector3 center = zoneCenter(z);
+    if (area.size() >= 3) {
+        center.x = 0.f;
+        center.y = 0.f;
+        for (const GridPoint& p : area) {
+            center.x += p.x;
+            center.y += p.y;
+        }
+        center.x /= float(area.size());
+        center.y /= float(area.size());
+    }
     std::uniform_real_distribution<float> ang(0.f, 6.2831853f);
     std::uniform_real_distribution<float> dist(10.f, 48.f);
     for (int i = 0; i < 10; ++i) {

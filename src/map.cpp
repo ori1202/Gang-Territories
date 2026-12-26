@@ -176,8 +176,10 @@ static void ensureZoneVolume(Zone& z) {
     if (z.volume) return;
     std::vector<int> boxes;
     for (const Part& part : z.parts) {
+        // This build's volume native takes radians. part.rot stays in degrees.
+        float rot = part.rot * 0.01745329252f;
         int vol = VOLUME::_CREATE_VOLUME_BY_HASH(
-            joaat("volBox"), vec(part.x, part.y, part.z), vec(0, 0, part.rot), vec(part.sx, part.sy, part.sz));
+            joaat("volBox"), vec(part.x, part.y, part.z), vec(0, 0, rot), vec(part.sx, part.sy, part.sz));
         if (vol && vol != -1) {
             boxes.push_back(vol);
             g_volumes.push_back(vol);

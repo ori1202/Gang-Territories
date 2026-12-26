@@ -28,14 +28,10 @@ Ped models are the game's model names, such as `g_m_m_san4san_00` and `g_m_y_ptt
 
 ## Zones
 
-A zone has an id, a display name, defenders, starting strength, and one or more rotated boxes. The boxes are the territory volume. The map draws that volume as a polygon with a gang badge.
+A zone has an id, a display name, defenders, starting strength, and either a polygon outline or a list of boxes. `rot_offset` turns the city grid, `block` is the U1 square, and `z` plus `sz` set the volume height. The plugin covers a polygon with touching U1 squares and U2 rectangles of `block` by `2 * block`. There is no U3 or U4. Each zone is up to three touching boxes. `car_polygon` is the road area used to spawn gang cars. The map draws the joined boxes as a polygon with a gang badge. The generated boxes are written to `plugins/GangTerritories/boxes.json`.
 
-| Id | Name | Start owner | Start strength |
-|---|---|---|---|
-| `key_lento_west` | Jason's House | San4San | 40 |
-| `key_lento_east` | Chuck's Tackle | PTT Youngin$ | 40 |
-| `key_lento_south` | Key Lento Waterfront | Kingfishers | 40 |
+Jason's House starts as San4San. The other Key Lento regions start under rival gangs. A leftover group of one or two boxes stays its own zone when a region cannot fill another group of three.
 
 ## Save
 
-`save.json` stores cash, respect, and each zone's strength. A save from the old Grove, Ballas, and Vagos roster is ignored for strength, so the new starting owners stay in place.
+`save.json` stores cash, respect, and each zone's strength. A save whose zone ids do not match the current zones leaves the new starting owners in place.

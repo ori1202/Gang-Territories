@@ -1,7 +1,10 @@
 #include "common.hpp"
+#include "grid.hpp"
 #include "json.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <iomanip>
 #include <sstream>
 
 bool loadData() {
@@ -29,8 +32,8 @@ bool loadData() {
     g_cfg.spawnRange = float(cfg->num("spawn_range", 220));
     g_cfg.despawnRange = float(cfg->num("despawn_range", 280));
     g_cfg.neighborDist = float(cfg->num("neighbor_dist", 90));
-    g_cfg.attackMinMs = float(cfg->num("attack_min_ms", 90000));
-    g_cfg.attackMaxMs = float(cfg->num("attack_max_ms", 180000));
+    g_cfg.attackMinMs = float(cfg->num("attack_min_ms", 1800000));
+    g_cfg.attackMaxMs = float(cfg->num("attack_max_ms", 3000000));
     g_cfg.incomeEvery = float(cfg->num("income_every_s", 20));
     g_cfg.incomeBase = int(cfg->num("income_base", 50));
     g_bal.spawnRange = g_cfg.spawnRange;
@@ -105,19 +108,97 @@ bool loadData() {
                 z.strength[id] = clampByte(int(value.n));
             }
         }
-        if (const Json* parts = node.get("parts")) {
+        if (const Json* polygon = node.get("polygon")) {
+            std::vector<GridPoint> points;
+            for (const Json& p : polygon->a) points.push_back({float(p.num("x")), float(p.num("y"))});
+            float z0 = float(node.num("z"));
+            float height = float(node.num("sz", 60));
+            z.polygon = std::move(points);
+            z.zoneZ = z0;
+            z.zoneH = height;
+            z.block = float(node.num("block", 40));
+            z.rotOffset = float(node.num("rot_offset"));
+            z.seed = int(node.num("seed", 0));
+            if (!rebuildZoneGrid(z)) {
+                logf("zone %s polygon did not make any boxes", z.id.c_str());
+                return false;
+            }
+        } else if (const Json* parts = node.get("parts")) {
             for (const Json& p : parts->a) {
                 z.parts.push_back({float(p.num("x")), float(p.num("y")), float(p.num("z")), float(p.num("rot_z")),
                                    float(p.num("sx")), float(p.num("sy")), float(p.num("sz"))});
             }
+            if (!z.parts.empty()) {
+                z.zoneZ = z.parts[0].z;
+                z.zoneH = z.parts[0].sz;
+            }
+        }
+        if (const Json* cars = node.get("car_polygon")) {
+            for (const Json& p : cars->a) z.carPoly.push_back({float(p.num("x")), float(p.num("y"))});
+        } else if (!z.polygon.empty()) {
+            z.carPoly = z.polygon;
         }
         if (z.id.empty() || z.parts.empty()) {
-            logf("zone is missing id or parts");
+            logf("zone is missing id or polygon");
             return false;
         }
         g_zones.push_back(std::move(z));
     }
-    return !g_zones.empty();
+    if (g_zones.empty()) return false;
+    writeTrackedBoxes();
+    return true;
+}
+
+std::string gridSeed(const Zone& z) {
+    if (z.seed == 0) return z.id;
+    return z.id + ":" + std::to_string(z.seed);
+}
+
+bool rebuildZoneGrid(Zone& z) {
+    if (z.polygon.size() < 3) return !z.parts.empty();
+    std::vector<GridBox> boxes;
+    if (!boxesFromPolygon(z.polygon, z.rotOffset, z.block, gridSeed(z), boxes)) return false;
+    z.parts.clear();
+    logf("%s polygon made %d boxes seed %d block %.1f rot %.1f", z.id.c_str(), int(boxes.size()), z.seed, z.block,
+         z.rotOffset);
+    for (const GridBox& box : boxes) {
+        z.parts.push_back({box.x, box.y, z.zoneZ, box.rot, box.sx, box.sy, z.zoneH});
+        logf("%s box %dU at (%.1f, %.1f) rot %.1f size %.1fx%.1f", z.id.c_str(), box.level, box.x, box.y, box.rot,
+             box.sx, box.sy);
+    }
+    return !z.parts.empty();
+}
+
+void writeTrackedBoxes() {
+    std::ostringstream tracked;
+    tracked << std::fixed << std::setprecision(1);
+    tracked << "{\n  \"zones\": [\n";
+    for (size_t i = 0; i < g_zones.size(); ++i) {
+        const Zone& z = g_zones[i];
+        tracked << "    {\"id\": \"" << z.id << "\", \"seed\": " << z.seed << ", \"block\": " << z.block
+                << ", \"rot\": " << z.rotOffset << ", \"boxes\": [\n";
+        float unit = 0.f;
+        for (const Part& part : z.parts) {
+            float side = std::min(part.sx, part.sy);
+            unit = unit <= 0.f ? side : std::min(unit, side);
+        }
+        for (size_t b = 0; b < z.parts.size(); ++b) {
+            const Part& part = z.parts[b];
+            int level = unit > 0.f ? int(std::lround(std::max(part.sx, part.sy) / unit)) : 0;
+            if (level != 1 && level != 2) level = 0;
+            tracked << "      {\"x\": " << part.x << ", \"y\": " << part.y << ", \"z\": " << part.z
+                    << ", \"rot\": " << part.rot << ", \"sx\": " << part.sx << ", \"sy\": " << part.sy
+                    << ", \"sz\": " << part.sz << ", \"level\": " << level << "}";
+            tracked << (b + 1 < z.parts.size() ? ",\n" : "\n");
+        }
+        tracked << "    ]}";
+        tracked << (i + 1 < g_zones.size() ? ",\n" : "\n");
+    }
+    tracked << "  ]\n}\n";
+    if (!writeFile(g_dir + L"\\GangTerritories\\boxes.json", tracked.str()))
+        logf("could not write GangTerritories/boxes.json");
+    else
+        logf("wrote GangTerritories/boxes.json");
 }
 
 void loadSave() {
@@ -128,6 +209,7 @@ void loadSave() {
     g_cash = int(save.num("cash"));
     g_territoryPct = float(save.num("territory_pct"));
     if (save.get("next_attack_ms")) g_nextAttackMs = float(save.num("next_attack_ms"));
+    if (g_nextAttackMs > 0 && g_nextAttackMs < g_cfg.attackMinMs) g_nextAttackMs = rollAttackDelay();
     const Json* zones = save.get("zones");
     if (!zones) return;
     for (const Json& row : zones->a) {

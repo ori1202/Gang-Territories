@@ -83,7 +83,7 @@ constexpr int COLOR_BALKAN[3] = {120, 20, 20};
 
 
 // Ownership: a unique strongest gang holds the zone. A tie is contested.
-// Defense (war.cpp): roll every 90–180 s while idle; choose one adjacent (<=90 m)
+// Defense (war.cpp): roll every 30–50 min while idle; choose one adjacent (<=90 m)
 // rival -> San4San pair. No rival source means no invasion. A red ! and
 // wanted-radius polygon start ONE five-minute deadline, including travel.
 //   Enter the actual polygon -> three road cars and 8–12 attackers.

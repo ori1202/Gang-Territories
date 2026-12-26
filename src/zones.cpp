@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
-// Boxes and the map volumes share the same Z rotation. A +90 degree box
-// maps world +Y back to local +X.
+// part.rot is in degrees. The volume native on this build takes radians.
+// A +90 degree box maps world +Y back to local +X.
 static Vector3 localPoint(const Part& part, float x, float y) {
     float a = part.rot * 0.01745329252f;
     float dx = x - part.x, dy = y - part.y;
@@ -17,6 +17,24 @@ static bool pointInParts(const Zone& z, float px, float py) {
         if (std::fabs(p.x) <= part.sx * 0.5f && std::fabs(p.y) <= part.sy * 0.5f) return true;
     }
     return false;
+}
+
+bool inPolygon(const std::vector<GridPoint>& poly, float x, float y) {
+    bool inside = false;
+    for (size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++) {
+        const GridPoint& a = poly[i];
+        const GridPoint& b = poly[j];
+        if ((a.y > y) == (b.y > y)) continue;
+        float at = (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x;
+        if (x < at) inside = !inside;
+    }
+    return inside;
+}
+
+bool inCarArea(const Zone& z, float x, float y) {
+    if (z.carPoly.size() >= 3) return inPolygon(z.carPoly, x, y);
+    if (z.polygon.size() >= 3) return inPolygon(z.polygon, x, y);
+    return pointInParts(z, x, y);
 }
 
 bool contains(const Zone& z, const Vector3& p) {

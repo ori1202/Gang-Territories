@@ -15,3 +15,5 @@ EOF
 "${CXX:-g++}" -std=c++17 -O1 -Ibuild/test-include -Ithird_party/vicehook-sdk/inc -Isrc \
     src/{state,info,gt_rules,war,placement,waves,zones}.cpp tests/war.cpp -o build/war-tests
 ./build/war-tests
+"${CXX:-g++}" -std=c++17 -O1 -Isrc src/grid.cpp tests/grid.cpp -o build/grid-tests
+./build/grid-tests

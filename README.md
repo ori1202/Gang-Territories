@@ -34,7 +34,7 @@ For the balance debug window:
 ./build.sh dev
 ```
 
-That writes `build/GangTerritories.dev.asi`. In game, F3 opens the window. Up and Down select a value. F4 lowers it. F5 raises it.
+That writes `build/GangTerritories.dev.asi`. In game, F3 opens the balance window. Up and Down select a value. F4 lowers it. F5 raises it. F6 opens the grid window for polygon cover values. F8 finds the seed with the fewest boxes, and F9 finds the seed with the most. F11 opens the dev menu. R stamps the player's position, puts a floating prop there, and adds a polygon corner. E undoes the last stamp. Q toggles infinite lives and noclip. F asks for a label name, then saves `GangTerritories/drawn_polygon.json`. T shows the drawn polygons as police event zones, one fill per cover box. WASD moves toward the camera look, Space goes up, Ctrl goes down, and Shift flies faster.
 
 ## Install
 
@@ -50,7 +50,7 @@ The plugin writes its log to `plugins/GangTerritories.log` and its save to `plug
 ## How to play
 
 1. Load story mode as Jason or Lucia. Both start in San4San.
-2. Go to Key Lento. Jason's House is San4San turf. Chuck's Tackle is PTT Youngin$ turf. Key Lento Waterfront is Kingfishers turf.
+2. Go to Key Lento. Jason's House is San4San turf. The other drawn Key Lento regions start under rival gangs.
 3. Watch the panel on the left. It shows the zone, the owner, gang strength, cash, and respect.
 4. Drive onto owned turf in a vehicle and horn near San4San members. They get in and stay in the car.
 5. Drive onto rival turf. Rival gang members attack. Your crew gets out and fights them.
@@ -76,6 +76,10 @@ A gang war does not clear your wanted level, but it stops the wanted level from 
 - Keep cash, respect, and zone strength in the mod save.
 
 Gang switching is not in the mod yet.
+
+## Zone shapes
+
+A zone is a polygon outline or a list of boxes. The plugin covers an outline with touching U1 squares and U2 rectangles twice as long as they are wide, then keeps those boxes as the territory volume. Each Key Lento zone is up to three touching boxes. Related methods for covering a shape with rectangles, including quadtree decomposition and distance-transformation decomposition, are reviewed in Tomáš Suk, Cyril Höschl IV, and Jan Flusser, [Rectangular Decomposition of Binary Images](https://library.utia.cas.cz/separaty/2012/ZOI/suk-rectangular%20decomposition%20of%20binary%20images.pdf).
 
 ## Wiki
 

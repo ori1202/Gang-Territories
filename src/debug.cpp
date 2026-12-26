@@ -3,6 +3,7 @@
 #include "json.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <sstream>
 #include <string>
@@ -20,6 +21,7 @@ struct Row {
 };
 
 static bool g_open = false;
+static bool g_gridOpen = false;
 static int g_sel = 0;
 static bool g_was[256]{};
 
@@ -74,8 +76,8 @@ static std::vector<Row> makeRows() {
     addFloat(rows, "Crew fight range", &g_bal.crewFightRange, 1.f, 10.f, 120.f);
     addInt(rows, "Income base", &g_bal.incomeBase, 5.f, 0.f, 500.f);
     addFloat(rows, "Income every s", &g_bal.incomeEvery, 5.f, 5.f, 600.f);
-    addFloat(rows, "Attack min ms", &g_bal.attackMinMs, 10000.f, 10000.f, 3600000.f);
-    addFloat(rows, "Attack max ms", &g_bal.attackMaxMs, 10000.f, 10000.f, 3600000.f);
+    addFloat(rows, "Attack min ms", &g_bal.attackMinMs, 60000.f, 60000.f, 3600000.f);
+    addFloat(rows, "Attack max ms", &g_bal.attackMaxMs, 60000.f, 60000.f, 3600000.f);
     addInt(rows, "Defend success", &g_bal.defendSuccess, 1.f, 0.f, 40.f);
     addFloat(rows, "Leave warn ms", &g_bal.leaveWarnMs, 1000.f, 1000.f, 60000.f);
     addFloat(rows, "Leave fail ms", &g_bal.leaveFailMs, 1000.f, 2000.f, 120000.f);
@@ -188,6 +190,7 @@ void saveBalance() {
 void tickDebug() {
     if (tapped(VK_F3)) {
         g_open = !g_open;
+        if (g_open) g_gridOpen = false;
         logf("debug window %s", g_open ? "open" : "closed");
     }
     if (!g_open) return;
@@ -231,4 +234,191 @@ void tickDebug() {
         uint32_t colour = (first + i == g_sel) ? 0xFFFFFFFF : 0xF5EFFFC0;
         drawText(line, x + 0.012f, y + 0.052f + float(i) * 0.028f, 0.015f, colour, 0);
     }
+}
+
+static int g_gridSel = 0;
+static int g_zoneSel = 0;
+static int g_scanMax = 64;
+static int g_lowSeed = -1, g_highSeed = -1, g_lowCount = 0, g_highCount = 0;
+static int g_scanMode = 0, g_scanAt = 0, g_scanBestSeed = 0, g_scanBestCount = 0;
+static bool g_gridWas[256]{};
+
+static bool gridTapped(int vk) {
+    bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
+    bool hit = down && !g_gridWas[vk];
+    g_gridWas[vk] = down;
+    return hit;
+}
+
+static bool gridHeld(int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; }
+
+static int levelCount(const Zone& z, int level) {
+    if (z.parts.empty()) return 0;
+    float unit = std::min(z.parts[0].sx, z.parts[0].sy);
+    for (const Part& part : z.parts) unit = std::min(unit, std::min(part.sx, part.sy));
+    int n = 0;
+    for (const Part& part : z.parts)
+        if (unit > 0.f && int(std::lround(std::max(part.sx, part.sy) / unit)) == level) n++;
+    return n;
+}
+
+static void applyGrid() {
+    for (Zone& z : g_zones) {
+        if (z.polygon.size() < 3) continue;
+        if (!rebuildZoneGrid(z)) logf("grid rebuild failed for %s", z.id.c_str());
+    }
+    writeTrackedBoxes();
+    rebuildMap();
+}
+
+static int boxesForSeed(Zone& z, int seed) {
+    int old = z.seed;
+    z.seed = seed;
+    std::vector<GridBox> boxes;
+    bool ok = boxesFromPolygon(z.polygon, z.rotOffset, z.block, gridSeed(z), boxes);
+    z.seed = old;
+    return ok ? int(boxes.size()) : 0;
+}
+
+static void startSeedScan(bool high) {
+    g_scanMode = high ? 2 : 1;
+    g_scanAt = 0;
+    g_scanBestSeed = 0;
+    g_scanBestCount = high ? -1 : 1 << 30;
+    logf("grid seed scan %s to %d", high ? "highest" : "lowest", g_scanMax);
+}
+
+static void tickSeedScan() {
+    if (!g_scanMode || g_zones.empty()) return;
+    Zone& z = g_zones[std::clamp(g_zoneSel, 0, int(g_zones.size()) - 1)];
+    if (z.polygon.size() < 3) {
+        g_scanMode = 0;
+        return;
+    }
+    bool high = g_scanMode == 2;
+    uint64_t stop = nowMs() + 12;
+    while (g_scanAt <= g_scanMax && nowMs() < stop) {
+        int count = boxesForSeed(z, g_scanAt);
+        if (count > 0 && (high ? count > g_scanBestCount : count < g_scanBestCount)) {
+            g_scanBestCount = count;
+            g_scanBestSeed = g_scanAt;
+        }
+        g_scanAt++;
+    }
+    if (g_scanAt <= g_scanMax) return;
+    if (high) {
+        g_highSeed = g_scanBestSeed;
+        g_highCount = g_scanBestCount;
+    } else {
+        g_lowSeed = g_scanBestSeed;
+        g_lowCount = g_scanBestCount;
+    }
+    z.seed = g_scanBestSeed;
+    g_scanMode = 0;
+    applyGrid();
+    logf("%s %s seed %d made %d boxes", z.id.c_str(), high ? "highest" : "lowest", g_scanBestSeed, g_scanBestCount);
+    showNotification(high ? "Highest seed applied" : "Lowest seed applied");
+}
+
+void tickGridDebug() {
+    if (gridTapped(VK_F6)) {
+        g_gridOpen = !g_gridOpen;
+        if (g_gridOpen) g_open = false;
+        logf("grid window %s", g_gridOpen ? "open" : "closed");
+    }
+    if (!g_gridOpen || g_zones.empty()) return;
+
+    struct GridRow {
+        const char* name;
+        float* f = nullptr;
+        int* i = nullptr;
+        float step = 1.f;
+        float lo = 0.f;
+        float hi = 1.f;
+    };
+    Zone& zone = g_zones[std::clamp(g_zoneSel, 0, int(g_zones.size()) - 1)];
+    float vary = g_grid.vary ? 1.f : 0.f;
+    std::vector<GridRow> rows = {
+        {"Zone", nullptr, &g_zoneSel, 1.f, 0.f, float(std::max(0, int(g_zones.size()) - 1))},
+        {"Seed", nullptr, &zone.seed, 1.f, 0.f, 999.f},
+        {"Scan to", nullptr, &g_scanMax, 1.f, 1.f, 256.f},
+        {"Block", &zone.block, nullptr, 1.f, 20.f, 120.f},
+        {"Rot offset", &zone.rotOffset, nullptr, 1.f, -180.f, 180.f},
+        {"Skip merge", nullptr, &g_grid.splitEvery, 1.f, 0.f, 16.f},
+        {"Variation", &vary, nullptr, 1.f, 0.f, 1.f},
+    };
+    if (g_gridSel >= int(rows.size())) g_gridSel = int(rows.size()) - 1;
+    if (g_gridSel < 0) g_gridSel = 0;
+    if (gridTapped(VK_UP)) g_gridSel = (g_gridSel + int(rows.size()) - 1) % int(rows.size());
+    if (gridTapped(VK_DOWN)) g_gridSel = (g_gridSel + 1) % int(rows.size());
+
+    static uint64_t holdAt = 0;
+    bool minus = gridHeld(VK_F4);
+    bool plus = gridHeld(VK_F5);
+    bool stepNow = gridTapped(VK_F4) || gridTapped(VK_F5);
+    if ((minus || plus) && !stepNow && nowMs() >= holdAt) stepNow = true;
+    bool changed = false;
+    if (stepNow && (minus || plus)) {
+        holdAt = nowMs() + 120;
+        GridRow& row = rows[g_gridSel];
+        float step = row.step * (gridHeld(VK_SHIFT) ? 5.f : 1.f);
+        float value = row.f ? *row.f : float(row.i ? *row.i : 0);
+        value = std::max(row.lo, std::min(row.hi, value + (plus ? step : -step)));
+        if (row.f) *row.f = value;
+        if (row.i) *row.i = int(value + 0.5f);
+        g_grid.vary = vary >= 0.5f;
+        changed = g_gridSel != 0 && g_gridSel != 2;
+        if (g_gridSel == 0) {
+            g_lowSeed = g_highSeed = -1;
+        }
+    }
+    if (gridTapped(VK_F7)) changed = true;
+    if (gridTapped(VK_F8)) startSeedScan(false);
+    if (gridTapped(VK_F9)) startSeedScan(true);
+    if (changed) applyGrid();
+    tickSeedScan();
+
+    const Zone& shown = g_zones[std::clamp(g_zoneSel, 0, int(g_zones.size()) - 1)];
+    const float x = 0.02f, y = 0.08f, w = 0.40f;
+    float h = 0.34f;
+    drawRect(x, y, w, h, 0x0D0A1AE0);
+    drawRect(x, y, 0.004f, h, 0x42C6FFFF);
+    drawText("GRID DEV", x + 0.012f, y + 0.006f, 0.018f, 0x7AD7FFFF, 0);
+    drawText("F6 close  Up/Down  F4/F5 change  F7 rebuild", x + 0.012f, y + 0.028f, 0.012f, 0xF5EFFFC0, 0);
+    drawText("F8 lowest seed  F9 highest seed", x + 0.012f, y + 0.044f, 0.012f, 0xF5EFFFC0, 0);
+    for (int i = 0; i < int(rows.size()); ++i) {
+        const GridRow& row = rows[i];
+        char line[160];
+        if (i == 0)
+            snprintf(line, sizeof(line), "Zone  %s", shown.name.c_str());
+        else if (i == 1)
+            snprintf(line, sizeof(line), "Seed  %d", shown.seed);
+        else if (i == 3)
+            snprintf(line, sizeof(line), "Block  %.2f", shown.block);
+        else if (i == 4)
+            snprintf(line, sizeof(line), "Rot offset  %.2f", shown.rotOffset);
+        else if (row.f)
+            snprintf(line, sizeof(line), "%s  %.2f", row.name, *row.f);
+        else
+            snprintf(line, sizeof(line), "%s  %d", row.name, row.i ? *row.i : 0);
+        uint32_t colour = i == g_gridSel ? 0xFFFFFFFF : 0xF5EFFFC0;
+        drawText(line, x + 0.012f, y + 0.066f + float(i) * 0.022f, 0.014f, colour, 0);
+    }
+    char summary[160];
+    snprintf(summary, sizeof(summary), "Boxes %d   U1 %d  U2 %d", int(shown.parts.size()), levelCount(shown, 1),
+             levelCount(shown, 2));
+    drawText(summary, x + 0.012f, y + 0.270f, 0.014f, 0xFFFFFFFF, 0);
+    char seeds[160];
+    if (g_lowSeed >= 0 && g_highSeed >= 0)
+        snprintf(seeds, sizeof(seeds), "Lowest seed %d (%d)   Highest seed %d (%d)", g_lowSeed, g_lowCount, g_highSeed,
+                 g_highCount);
+    else if (g_lowSeed >= 0)
+        snprintf(seeds, sizeof(seeds), "Lowest seed %d (%d boxes)", g_lowSeed, g_lowCount);
+    else if (g_highSeed >= 0)
+        snprintf(seeds, sizeof(seeds), "Highest seed %d (%d boxes)", g_highSeed, g_highCount);
+    else if (g_scanMode)
+        snprintf(seeds, sizeof(seeds), "Scanning seed %d / %d", std::min(g_scanAt, g_scanMax), g_scanMax);
+    else
+        snprintf(seeds, sizeof(seeds), "F8/F9 scan seeds 0 to %d", g_scanMax);
+    drawText(seeds, x + 0.012f, y + 0.294f, 0.013f, 0xF5EFFFC0, 0);
 }

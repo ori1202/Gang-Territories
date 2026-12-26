@@ -30,6 +30,10 @@ static void mainFiber() {
         Vector3 pos = coords(player);
         if (pos.x == 0 && pos.y == 0 && pos.z == 0) continue;
         if (worldBusy()) continue;
+#ifdef GT_DEV
+        tickCheat();
+        tickPolyDraw();
+#endif
 
         static int lastTimer = 0;
         int timer = MISC::GET_GAME_TIMER();
@@ -96,6 +100,7 @@ static void mainFiber() {
         drawHud(current);
 #ifdef GT_DEV
         tickDebug();
+        tickGridDebug();
 #endif
         tickIncome(dt);
 
@@ -121,6 +126,9 @@ static void mainFiber() {
             g_dirty = false;
             saveNow();
         }
+#ifdef GT_DEV
+        holdNoclip();
+#endif
     }
 }
 
@@ -140,7 +148,7 @@ static void startPlugin() {
 #ifdef GT_DEV
         loadBalance();
         applyBalance();
-        logf("dev build: F3 opens the balance window");
+        logf("dev build: F3 balance, F6 grid, F11 menu");
 #endif
         scriptRegister(g_module, mainFiber);
     }

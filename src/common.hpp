@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <cstdint>
+#include "grid.hpp"
 #include "rules.hpp"
 #include <map>
 #include <random>
@@ -41,8 +42,8 @@ struct Balance {
     int recruitMax = 7;
     int incomeBase = 50;
     float incomeEvery = 20.f;
-    float attackMinMs = 90000.f;
-    float attackMaxMs = 180000.f;
+    float attackMinMs = 1800000.f;
+    float attackMaxMs = 3000000.f;
     float spawnRange = 220.f;
     float despawnRange = 280.f;
     float startRespect = 20.f;
@@ -75,7 +76,12 @@ struct Zone {
     bool warEligible = true;
     int defenders = 3;
     std::map<std::string, int> strength;
-    std::vector<Part> parts;
+    std::vector<Part> parts; // boxes built from the zone polygon and kept for play
+    std::vector<GridPoint> polygon;
+    std::vector<GridPoint> carPoly;
+    float zoneZ = 0, zoneH = 60;
+    float rotOffset = 0, block = 40;
+    int seed = 0;
     int volume = 0;
     int blip = 0;
     std::vector<int> layers;
@@ -103,8 +109,8 @@ struct Config {
     float spawnRange = 220.f;
     float despawnRange = 280.f;
     float neighborDist = 90.f;
-    float attackMinMs = 90000.f;
-    float attackMaxMs = 180000.f;
+    float attackMinMs = 1800000.f;
+    float attackMaxMs = 3000000.f;
     float incomeEvery = 20.f;
     int incomeBase = 50;
     std::vector<std::pair<float, float>> spawnOffsets;
@@ -208,11 +214,30 @@ void clearEnemyMarks();
 void tickEnemyMarks();
 #ifdef GT_DEV
 void tickDebug();
+void tickGridDebug();
+void tickPolyDraw();
+void tickCheat();
+void holdNoclip();
 void loadBalance();
 void saveBalance();
+bool devMenuOpen();
+void polyStamp();
+void polyUndo();
+void polySave();
+void tickPolyName();
+void polyCancelName();
+bool polyNaming();
+void polyTogglePolice();
+bool polyPoliceOn();
+int polyPointCount();
 #endif
+bool rebuildZoneGrid(Zone& z);
+void writeTrackedBoxes();
+std::string gridSeed(const Zone& z);
 
 bool contains(const Zone& z, const Vector3& p);
+bool inPolygon(const std::vector<GridPoint>& poly, float x, float y);
+bool inCarArea(const Zone& z, float x, float y);
 bool inFight(const Zone& z, const Vector3& p);
 float zoneGap(const Zone& a, const Zone& b);
 int smallestZone(const Vector3& p);

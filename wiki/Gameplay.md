@@ -3,7 +3,7 @@
 ## How to play
 
 1. Load story mode as Jason or Lucia. Both start in San4San with 20 respect.
-2. Go to Key Lento. Jason's House is San4San turf. Chuck's Tackle is PTT Youngin$ turf. Key Lento Waterfront is Kingfishers turf.
+2. Go to Key Lento. Jason's House is San4San turf. The other drawn Key Lento regions start under rival gangs.
 3. Watch the panel on the left. Outside a zone it shows how much turf San4San holds, cash, and respect. Inside a zone it shows the owner and the strength numbers.
 4. On owned turf, walk up to San4San members to recruit them. Crew size depends on respect.
 5. In a vehicle, horn near San4San members on owned turf. They get in and stay in the car.
@@ -59,7 +59,7 @@ Rival gangs can also attack owned turf. The panel shows the attack and the time 
 
 On owned turf, nearby San4San members can join the player once respect is high enough. Horn a vehicle near them and they get in and stay in. While you and a gang member are in your car, that member has 5 times normal health. The crew fights rival gangs. A crew death costs respect.
 
-Respect starts at 20. At 20 respect each zone also gets one bike. A gang member can take that bike and follow your car. Higher respect puts more gang cars at each zone and gives gangs better weapons. Rival attacks and income also come faster than the first beta build.
+Respect starts at 20. At 20 respect each zone also gets one bike. A gang member can take that bike and follow your car. Higher respect puts more gang cars at each zone and gives gangs better weapons. Rival gangs try to take San4San turf every 30 to 50 minutes.
 
 ## Police
 

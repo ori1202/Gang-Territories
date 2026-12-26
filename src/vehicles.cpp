@@ -132,6 +132,9 @@ void tickVehicles(Ped player, const Vector3& pos, float dtMs) {
     }
     if (now >= lockAt) lockAt = now + 500;
     if (!closest) return;
+#ifdef GT_DEV
+    if (devMenuOpen()) return;
+#endif
     drawText("E  Search gang trunk", 0.42f, 0.82f, 0.02f, 0xFFFFFFFF, 0);
     if (!pressed) return;
     VEHICLE::SET_VEHICLE_DOOR_OPEN(closest->car, 5, FALSE, FALSE);

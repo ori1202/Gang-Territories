@@ -2,6 +2,14 @@
 
 Gang Territories is still a beta. Each release is a GitHub prerelease.
 
+## v0.5.1 — 2026-12-27
+
+- Each territory has a light, moderate, or heavy defense level. The map stacks the zone fill once, twice, or three times so heavier turf looks darker.
+- Wave weapons follow that defense level. The first wave carries bats, pistols, and Micro SMGs, and heavy turf may add a few SMGs.
+- A wave member assigned a baseball bat keeps that bat in hand.
+- Before a war, a rival zone keeps 3 to 6 members. They walk in groups of 3 or 4, and sometimes 2.
+- An older save that still has a zone at the old uniform strength of 35 takes the new starting defense level.
+
 ## v0.5.0 — 2026-12-26
 
 - Rival gang members stay peaceful and walk around until the player provokes them. Unprovoked rivals are not marked red.

@@ -109,6 +109,97 @@ void clearZonePeds(Zone& z) {
     z.refillAt = 0;
     z.provoked = false;
     z.memberWant = 0;
+    z.squadPlan.clear();
+    z.walkAt = 0;
+}
+
+// Street groups are usually 3 or 4. A pair shows up sometimes, and a leftover
+// of 1 joins the previous group when that group still has room.
+static void planSquads(Zone& z, int count) {
+    z.squadPlan.clear();
+    int left = count;
+    if (left >= 4 && std::uniform_int_distribution<int>(0, 2)(g_rng) == 0) {
+        z.squadPlan.push_back(2);
+        left -= 2;
+    }
+    while (left > 0) {
+        int size = left;
+        if (left > 4) size = std::uniform_int_distribution<int>(3, 4)(g_rng);
+        if (left - size == 1) size = left - 2;
+        if (size < 2) size = left;
+        z.squadPlan.push_back(size);
+        left -= size;
+    }
+}
+
+static int openSquad(const Zone& z) {
+    std::vector<int> have(z.squadPlan.size(), 0);
+    for (const auto& member : z.peds) {
+        if (member.squad >= 0 && member.squad < int(have.size()) && !killed(member.ped))
+            have[member.squad]++;
+    }
+    for (int i = 0; i < int(z.squadPlan.size()); ++i)
+        if (have[i] < z.squadPlan[i]) return i;
+    return z.squadPlan.empty() ? 0 : int(z.squadPlan.size()) - 1;
+}
+
+static Ped squadLeader(const Zone& z, int squad) {
+    Ped fallback{};
+    for (const auto& member : z.peds) {
+        if (member.squad != squad || member.high || killed(member.ped)) continue;
+        if (member.leader) return member.ped;
+        if (!fallback.valid()) fallback = member.ped;
+    }
+    return fallback;
+}
+
+static bool nearMate(const Zone& zone, const Vector3& player, Ped mate, int slot, Vector3& spot) {
+    if (!exists(mate)) return false;
+    Vector3 base = coords(mate);
+    for (int i = 0; i < 10; ++i) {
+        float angle = float(slot) * 1.3f + float(i) * 0.62f;
+        spot = vec(base.x + 1.8f * std::cos(angle), base.y + 1.8f * std::sin(angle), player.z);
+        bool requested = false;
+        if (streetSpot(zone, player.z, spot, requested)) return true;
+    }
+    return false;
+}
+
+void walkZone(Zone& z) {
+    if (z.provoked || z.pulse || (g_fight >= 0 && &g_zones[g_fight] == &z)) return;
+    const bool refresh = nowMs() >= z.walkAt;
+    if (refresh) z.walkAt = nowMs() + 5000;
+    std::string owner = leadingGang(z);
+    bool hostile = owner != g_cfg.playerGang;
+    for (auto& member : z.peds) {
+        if (member.squad < 0) member.squad = openSquad(z);
+    }
+    const int squads = std::max(1, int(z.squadPlan.size()));
+    for (int squad = 0; squad < squads; ++squad) {
+        Ped leader = squadLeader(z, squad);
+        if (!leader.valid()) continue;
+        for (auto& member : z.peds) {
+            if (member.squad != squad || killed(member.ped)) continue;
+            member.leader = member.ped == leader;
+        }
+        if (PED::IS_PED_IN_COMBAT(leader, me())) continue;
+        if (refresh) {
+            if (hostile) TASK::TASK_WANDER_STANDARD(leader, 10.f, 10);
+            else TASK::TASK_WANDER_IN_AREA(leader, coords(leader), 28.f, 2.f, 4.f, FALSE);
+        }
+        int slot = 0;
+        for (const auto& member : z.peds) {
+            if (member.squad != squad || member.ped == leader || member.high || killed(member.ped)) continue;
+            if (PED::IS_PED_IN_COMBAT(member.ped, me())) continue;
+            if (!refresh) continue;
+            float side = (slot % 2 == 0) ? 1.1f : -1.1f;
+            float back = -1.6f - 0.7f * float(slot / 2);
+            TASK::TASK_FOLLOW_TO_OFFSET_OF_ENTITY(member.ped, leader, vec(side, back, 0), 2.f, -1, 2.f,
+                                                 TRUE, FALSE, FALSE, FALSE, FALSE);
+            PED::SET_PED_KEEP_TASK(member.ped, TRUE);
+            ++slot;
+        }
+    }
 }
 
 bool groundZ(float x, float y, float fromZ, float* z) {
@@ -714,17 +805,26 @@ void spawnAmbient(Zone& z, const Vector3& player) {
     bool hostile = owner != g_cfg.playerGang;
     z.heldBy = owner;
     int tier = respectTier();
-    if (z.memberWant < 8 || z.memberWant > 12)
-        z.memberWant = std::uniform_int_distribution<int>(8, 12)(g_rng);
+    const int lo = hostile ? 3 : 8, hi = hostile ? 6 : 12;
+    if (z.memberWant < lo || z.memberWant > hi) {
+        z.memberWant = std::uniform_int_distribution<int>(lo, hi)(g_rng);
+        planSquads(z, z.memberWant);
+    }
+    if (z.squadPlan.empty()) planSquads(z, z.memberWant);
     int want = z.memberWant;
     // A rival takeover keeps the members already on the street. Dead members stay gone until it ends.
     if (z.pulse || (g_defense != Defense::None && g_fight >= 0 && &g_zones[g_fight] == &z)) return;
-    if (z.spawned && int(z.peds.size()) >= want) return;
+    if (z.spawned && int(z.peds.size()) >= want) {
+        walkZone(z);
+        return;
+    }
     if (z.refillAt && nowMs() < z.refillAt) return;
     z.refillAt = 0;
     for (int i = int(z.peds.size()); i < want; ++i) {
+        const int squad = openSquad(z);
+        Ped mate = squadLeader(z, squad);
         Vector3 pos;
-        if (!ambientSpot(z, player, i, pos)) {
+        if (!(mate.valid() && nearMate(z, player, mate, i, pos)) && !ambientSpot(z, player, i, pos)) {
             z.refillAt = nowMs() + 3000;
             break;
         }
@@ -737,16 +837,16 @@ void spawnAmbient(Zone& z, const Vector3& player) {
         }
         ENTITY::SET_ENTITY_ALPHA(ped, 255, FALSE);
         arm(ped, respectWeapon(i), 40 + tier * 8);
-        if (hostile && !z.provoked && g_fight < 0) {
-            holdPeace(ped, gang.group);
-            TASK::TASK_WANDER_STANDARD(ped, 10.f, 10);
-        } else {
-            enroll(ped, gang.group, !hostile);
-        }
-        if (!hostile) TASK::TASK_WANDER_IN_AREA(ped, pos, 28.f, 2.f, 4.f, FALSE);
-        z.peds.push_back({ped});
+        if (hostile && !z.provoked && g_fight < 0) holdPeace(ped, gang.group);
+        else enroll(ped, gang.group, !hostile);
+        TurfMember member{ped};
+        member.squad = squad;
+        member.leader = !mate.valid();
+        z.peds.push_back(member);
         logf("ambient ready in %s", z.id.c_str());
     }
+    z.walkAt = 0;
+    walkZone(z);
     if (!hostile && !z.peds.empty()) {
         static int crackLeft = -1;
         if (crackLeft < 0) crackLeft = std::uniform_int_distribution<int>(1, 3)(g_rng);
@@ -764,7 +864,8 @@ void spawnAmbient(Zone& z, const Vector3& player) {
     if (!z.spawned) spawnZoneCars(z);
     z.armedTier = tier;
     z.spawned = true;
-    if (z.spawned) logf("%s has %d gang ped(s)", z.id.c_str(), int(z.peds.size()));
+    if (z.spawned) logf("%s has %d gang ped(s) in %d group(s)", z.id.c_str(), int(z.peds.size()),
+                        int(z.squadPlan.size()));
 }
 
 void clearPaintCache() { g_painted.clear(); }
@@ -791,6 +892,7 @@ void tickPop(const Vector3& pos) {
         if (d2 <= g_cfg.spawnRange * g_cfg.spawnRange) spawnAmbient(z, pos);
         else if (z.spawned && d2 > g_cfg.despawnRange * g_cfg.despawnRange) clearZonePeds(z);
         if (z.spawned) {
+            walkZone(z);
             fixZoneCars(z);
             for (const auto& member : z.peds)
                 if (member.high) holdHigh(member.ped);

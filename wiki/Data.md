@@ -32,6 +32,8 @@ A zone has an id, a display name, defenders, starting strength, and either a pol
 
 Jason's House starts as San4San. The other Key Lento regions start under rival gangs. A leftover group of one or two boxes stays its own zone when a region cannot fill another group of three.
 
+Starting strength sets the defense level. A strength under 30 is light, 30 to 49 is moderate, and 50 or more is heavy. Nearby Key Lento turf starts light, the middle band starts moderate, and the farther southwest and west shore zones start heavy.
+
 ## Save
 
 `save.json` stores cash, respect, and each zone's strength. A save whose zone ids do not match the current zones leaves the new starting owners in place.

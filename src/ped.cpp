@@ -98,17 +98,27 @@ std::vector<EquipRequest> requests;
 
 void clearWeaponRequests() { requests.clear(); }
 
+static void queueEquip(Ped p, uint32_t weapon) {
+    requests.push_back({p, weapon, nowMs() + 8000});
+}
+
 bool grantGun(Ped p, uint32_t weapon, bool equip) {
     if (!weapon) return false;
-    if (giveWeapon(p, weapon)) {
-        if (equip) WEAPON::SET_CURRENT_PED_WEAPON(p, weapon, TRUE, 0, FALSE, FALSE, 0);
-        return true;
+    bool given = giveWeapon(p, weapon) != FALSE;
+    if (!given) {
+        // VISE::_GIVE_ITEM_TO_PED is asynchronous on the compatibility bridge.
+        // Only NPCs may replace an occupied inventory slot.
+        constexpr uint64_t giveItem = 0x5649534547495631ull;
+        given = nativeExists(giveItem) && vh::invoke<int>(giveItem, p, weapon, 1, equip ? 2 : 0) == 1;
     }
-    // VISE::_GIVE_ITEM_TO_PED is asynchronous on the compatibility bridge.
-    // Only NPCs may replace an occupied inventory slot.
-    constexpr uint64_t giveItem = 0x5649534547495631ull;
-    if (!nativeExists(giveItem) || vh::invoke<int>(giveItem, p, weapon, 1, equip ? 2 : 0) != 1) return false;
-    if (equip) requests.push_back({p, weapon, nowMs() + 5000});
+    if (!given) return false;
+    if (equip) {
+        // giveWeapon can return before a melee weapon is in the inventory.
+        // Keep checking until the ped actually has it, then put it in hand.
+        if (WEAPON::HAS_PED_GOT_WEAPON(p, weapon, 0, FALSE))
+            WEAPON::SET_CURRENT_PED_WEAPON(p, weapon, TRUE, 0, FALSE, FALSE, 0);
+        queueEquip(p, weapon);
+    }
     return true;
 }
 
@@ -118,10 +128,24 @@ static void equipReadyGuns() {
     checkAt = nowMs() + 200;
     requests.erase(std::remove_if(requests.begin(), requests.end(), [](const EquipRequest& r) {
         if (!exists(r.ped) || ENTITY::IS_ENTITY_DEAD(r.ped)) return true;
-        if (!WEAPON::HAS_PED_GOT_WEAPON(r.ped, r.weapon, 0, FALSE)) return nowMs() >= r.expires;
+        if (!WEAPON::HAS_PED_GOT_WEAPON(r.ped, r.weapon, 0, FALSE)) {
+            if (nowMs() < r.expires) return false;
+            logf("weapon %08X never reached the ped", r.weapon);
+            return true;
+        }
         WEAPON::SET_CURRENT_PED_WEAPON(r.ped, r.weapon, TRUE, 0, FALSE, FALSE, 0);
         return true;
     }), requests.end());
+}
+
+void holdWeapon(Ped p, uint32_t weapon) {
+    if (!weapon || killed(p)) return;
+    if (!WEAPON::HAS_PED_GOT_WEAPON(p, weapon, 0, FALSE)) {
+        grantGun(p, weapon, true);
+        return;
+    }
+    if (WEAPON::IS_WEAPON_MELEE_WEAPON(weapon))
+        WEAPON::SET_CURRENT_PED_WEAPON(p, weapon, TRUE, 0, FALSE, FALSE, 0);
 }
 
 void arm(Ped p, uint32_t weapon, int accuracy) {
@@ -263,7 +287,8 @@ void tickCombat(Ped player, int current) {
                 if (killed(p)) continue;
                 if (!PED::IS_PED_IN_COMBAT(p, player)) continue;
                 TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
-                TASK::TASK_WANDER_IN_AREA(p, coords(p), 28.f, 2.f, 4.f, FALSE);
+                z.walkAt = 0;
+                walkZone(z);
             }
         }
     }
@@ -291,9 +316,13 @@ void tickCombat(Ped player, int current) {
     }
     auto it = g_gangs.find(g_attacker);
     uint32_t group = it == g_gangs.end() ? 0 : it->second.group;
-    for (const auto& member : g_wave) {
+    for (auto& member : g_wave) {
         Ped p = member.ped;
         if (killed(p)) continue;
+        if (member.weapon && nowMs() >= member.rearmAt) {
+            holdWeapon(p, member.weapon);
+            member.rearmAt = nowMs() + 750;
+        }
         Ped target = fightTarget(p, player);
         if (!PED::IS_PED_IN_COMBAT(p, target)) attack(p, target, group);
     }

@@ -419,7 +419,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "GUARDIA": 35
+        "GUARDIA": 22
       },
       "z": 8.0,
       "sz": 60.0,
@@ -502,7 +502,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "KINGFISHERS": 35
+        "KINGFISHERS": 22
       },
       "z": 8.0,
       "sz": 60.0,
@@ -585,7 +585,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "KOLT": 35
+        "KOLT": 22
       },
       "z": 8.0,
       "sz": 60.0,
@@ -668,7 +668,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "KINGFISHERS": 35
+        "KINGFISHERS": 22
       },
       "z": 8.0,
       "sz": 60.0,
@@ -751,7 +751,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "MARABUNTA": 35
+        "MARABUNTA": 22
       },
       "z": 8.0,
       "sz": 60.0,
@@ -825,7 +825,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "GUARDIA": 35
+        "GUARDIA": 22
       },
       "z": 8.0,
       "sz": 60.0,
@@ -916,7 +916,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "FINAL_CHAPTER": 35
+        "FINAL_CHAPTER": 22
       },
       "z": 8.0,
       "sz": 60.0,
@@ -1007,7 +1007,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "BALKAN": 35
+        "BALKAN": 40
       },
       "z": 8.0,
       "sz": 60.0,
@@ -1098,7 +1098,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "PTT": 35
+        "PTT": 40
       },
       "z": 8.0,
       "sz": 60.0,
@@ -1189,7 +1189,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "KOLT": 35
+        "KOLT": 40
       },
       "z": 8.0,
       "sz": 60.0,
@@ -1262,7 +1262,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "PTT": 35
+        "PTT": 22
       },
       "z": 8.0,
       "sz": 60.0,
@@ -1365,7 +1365,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "MARABUNTA": 35
+        "MARABUNTA": 22
       },
       "z": 8.0,
       "sz": 60.0,
@@ -1468,7 +1468,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "KINGFISHERS": 35
+        "KINGFISHERS": 22
       },
       "z": 8.0,
       "sz": 60.0,
@@ -1571,7 +1571,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "MARABUNTA": 35
+        "MARABUNTA": 40
       },
       "z": 8.0,
       "sz": 60.0,
@@ -1674,7 +1674,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "KINGFISHERS": 35
+        "KINGFISHERS": 40
       },
       "z": 8.0,
       "sz": 60.0,
@@ -1777,7 +1777,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "KOLT": 35
+        "KOLT": 22
       },
       "z": 8.0,
       "sz": 60.0,
@@ -1880,7 +1880,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "FINAL_CHAPTER": 35
+        "FINAL_CHAPTER": 40
       },
       "z": 8.0,
       "sz": 60.0,
@@ -1983,7 +1983,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "FINAL_CHAPTER": 35
+        "FINAL_CHAPTER": 40
       },
       "z": 8.0,
       "sz": 60.0,
@@ -2077,7 +2077,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "BALKAN": 35
+        "BALKAN": 55
       },
       "z": 8.0,
       "sz": 60.0,
@@ -2184,7 +2184,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "PTT": 35
+        "PTT": 40
       },
       "z": 8.0,
       "sz": 60.0,
@@ -2291,7 +2291,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "PTT": 35
+        "PTT": 40
       },
       "z": 8.0,
       "sz": 60.0,
@@ -2398,7 +2398,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "PTT": 35
+        "PTT": 40
       },
       "z": 8.0,
       "sz": 60.0,
@@ -2505,7 +2505,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "KOLT": 35
+        "KOLT": 40
       },
       "z": 8.0,
       "sz": 60.0,
@@ -2612,7 +2612,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "POLILLA": 35
+        "POLILLA": 55
       },
       "z": 8.0,
       "sz": 60.0,
@@ -2719,7 +2719,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "MARABUNTA": 35
+        "MARABUNTA": 55
       },
       "z": 8.0,
       "sz": 60.0,
@@ -2826,7 +2826,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "FINAL_CHAPTER": 35
+        "FINAL_CHAPTER": 55
       },
       "z": 8.0,
       "sz": 60.0,
@@ -2933,7 +2933,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "MARABUNTA": 35
+        "MARABUNTA": 55
       },
       "z": 8.0,
       "sz": 60.0,
@@ -3040,7 +3040,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "FINAL_CHAPTER": 35
+        "FINAL_CHAPTER": 55
       },
       "z": 8.0,
       "sz": 60.0,
@@ -3138,7 +3138,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "FINAL_CHAPTER": 35
+        "FINAL_CHAPTER": 55
       },
       "z": 8.0,
       "sz": 60.0,
@@ -3261,7 +3261,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "BALKAN": 35
+        "BALKAN": 55
       },
       "z": 8.0,
       "sz": 60.0,
@@ -3384,7 +3384,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "FINAL_CHAPTER": 35
+        "FINAL_CHAPTER": 55
       },
       "z": 8.0,
       "sz": 60.0,
@@ -3507,7 +3507,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "FINAL_CHAPTER": 35
+        "FINAL_CHAPTER": 55
       },
       "z": 8.0,
       "sz": 60.0,
@@ -3630,7 +3630,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "BALKAN": 35
+        "BALKAN": 55
       },
       "z": 8.0,
       "sz": 60.0,
@@ -3753,7 +3753,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "PTT": 35
+        "PTT": 55
       },
       "z": 8.0,
       "sz": 60.0,
@@ -3876,7 +3876,7 @@
       "war_eligible": true,
       "defenders": 10,
       "strength": {
-        "KOLT": 35
+        "KOLT": 55
       },
       "z": 8.0,
       "sz": 60.0,

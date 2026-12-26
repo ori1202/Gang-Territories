@@ -68,7 +68,7 @@ A gang war does not clear your wanted level, but it stops the wanted level from 
 - Take crew onto rival turf and fight the gang that holds it.
 - Start a gang war by killing three rival members on foot, then take the zone by winning all three waves.
 - Defend owned turf when a rival gang attacks it.
-- See heavier turf shaded with more map layers. Wave weapons get stronger in those zones.
+- See light, moderate, and heavy turf as one, two, or three stacked map layers. Wave weapons get stronger in those zones.
 - Press E behind a parked gang car to search the trunk for armor and a gun.
 - Rival gang cars stay locked. Gang cars use the controlling gang's color and refresh each game day.
 - Earn cash from owned zones, and earn respect by winning wars.

@@ -6,7 +6,7 @@
 namespace gt {
 constexpr uint32_t HASH_MICRO_SMG = 0x241C85A2; // Wortham W-10
 constexpr uint32_t HASH_AK47 = 0x5DD5E66D;      // Kozlov KZ-59
-constexpr uint32_t HASH_BAT = 0x29E48687;
+constexpr uint32_t HASH_BAT = 0x29E48687; // ViceMenu Baseball Bat, WEAPONSPEC_MELEE_BAT_DEFAULT
 constexpr uint32_t HASH_PISTOL_38 = 0xA0F6D6A7;
 constexpr uint32_t HASH_PISTOL = 0x63701876;
 constexpr uint32_t HASH_SHOTGUN = 0xF6A49C8C;
@@ -145,16 +145,24 @@ bool waveCleared(int living, int nearby, int pending, int allowedStrays) {
 }
 
 // GTA VI equivalents: Wortham W-10 (Micro SMG), VF5 (SMG), Kozlov KZ-59 (AK-47).
+// Wave 1: bats, pistols, and Micro SMGs. Heavy turf adds a few SMGs.
+// Wave 2: Micro SMGs in light turf; SMGs and AK-47s in tougher hoods.
+// Wave 3: mostly AK-47s, with a few SMGs.
 uint32_t waveWeapon(int tier, int wave, int index) {
     constexpr auto bat = HASH_BAT, pistol = HASH_PISTOL, micro = HASH_MICRO_SMG;
     constexpr auto smg = HASH_SMG, rifle = HASH_AK47;
-    static constexpr uint32_t weapons[3][3][2] = {
-        //             Wave 1          Wave 2           Wave 3
-        /* light */    {{bat, pistol},   {pistol, micro}, {micro, smg}},
-        /* moderate */ {{pistol, micro}, {micro, smg},    {smg, rifle}},
-        /* heavy */    {{micro, smg},    {smg, rifle},    {rifle, rifle}},
-    };
-    return weapons[tier][wave - 1][index % 2];
+    if (tier < 0) tier = 0;
+    if (tier > 2) tier = 2;
+    if (wave <= 1) {
+        if (tier == 2 && index % 4 == 3) return smg;
+        static constexpr uint32_t first[] = {bat, pistol, micro};
+        return first[index % 3];
+    }
+    if (wave == 2) {
+        if (tier == 0) return micro;
+        return index % 2 ? rifle : smg;
+    }
+    return index % 4 == 0 ? smg : rifle;
 }
 
 // Vehicles (spawn.cpp + vehicles.cpp): road nodes, nearest paint to the controlling gang,
@@ -162,6 +170,10 @@ uint32_t waveWeapon(int tier, int wave, int index) {
 // trunk gives body armor and a weapon once per car. Large, heavy turf can
 // roll one independent driver + gunner patrol (35 m range, four minutes).
 // Patrol occupants are never counted toward clearing a wave.
+
+// Street presence: a rival zone keeps 3–6 members before a war. San4San turf
+// keeps 8–12. Members walk in groups of 3 or 4, and sometimes 2. The leader
+// wanders and the others follow.
 
 // Crew
 // look recruit: look at a San4San member, RECRUITE, under recruitCap

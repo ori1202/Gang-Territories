@@ -138,11 +138,33 @@ int main() {
     assert(gt::waveCleared(1, 0, 0, 1) && !gt::waveCleared(1, 1, 0, 1));
     assert(!gt::waveCleared(2, 0, 0, 2) && !gt::waveCleared(0, 0, 1, 1));
     assert(gt::density(29) == 0 && gt::density(30) == 1 && gt::density(50) == 2);
-    const char* progression[] = {"BAT", "PISTOL", "MICRO_SMG", "SMG", "AK47", "AK47"};
     assert(gt::waveSize(1) == 8 && gt::waveSize(2) == 10 && gt::waveSize(3) == 12);
-    for (int d = 0; d < 3; ++d) for (int w = 1; w <= 3; ++w)
-        for (int i = 0; i < gt::waveSize(w); ++i)
-            assert(gt::waveWeapon(d,w,i) == weaponHash(progression[d+w-1+i%2]));
+    const uint32_t bat = weaponHash("BAT"), pistol = weaponHash("PISTOL");
+    const uint32_t micro = weaponHash("MICRO_SMG"), smg = weaponHash("SMG"), rifle = weaponHash("AK47");
+    for (int d = 0; d < 3; ++d) {
+        int bats = 0, pistols = 0, micros = 0, smgs = 0, rifles = 0;
+        for (int i = 0; i < gt::waveSize(1); ++i) {
+            uint32_t gun = gt::waveWeapon(d, 1, i);
+            bats += gun == bat;
+            pistols += gun == pistol;
+            micros += gun == micro;
+            smgs += gun == smg;
+        }
+        assert(bats && pistols && micros);
+        assert(d < 2 ? smgs == 0 : smgs > 0 && smgs < gt::waveSize(1) / 2);
+        for (int i = 0; i < gt::waveSize(2); ++i) {
+            uint32_t gun = gt::waveWeapon(d, 2, i);
+            if (d == 0) assert(gun == micro);
+            else assert(gun == smg || gun == rifle);
+        }
+        smgs = rifles = 0;
+        for (int i = 0; i < gt::waveSize(3); ++i) {
+            uint32_t gun = gt::waveWeapon(d, 3, i);
+            smgs += gun == smg;
+            rifles += gun == rifle;
+        }
+        assert(smgs > 0 && rifles > smgs);
+    }
 
     g_rng.seed(3);
     g_gangs["PTT"].models.push_back(1);

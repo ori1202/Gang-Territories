@@ -64,7 +64,8 @@ void spawnWave(bool defend, const Vector3& pos, bool allowVisible) {
         auto gun = defend ? gt::defendWeapon(spawned) : gt::waveWeapon(g_ferocity, g_waveNumber, spawned);
         arm(ped, gun, defend ? 48 : 26 + 9 * g_ferocity + 8 * g_waveNumber);
         enroll(ped, gang.group, false);
-        g_wave.push_back({ped, coords(ped)});
+        g_wave.push_back({ped, coords(ped), 0, 0, gun, 0});
+        logf("wave weapon %08X", gun);
         ++spawned;
         --g_pending;
     }

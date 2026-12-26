@@ -5,7 +5,10 @@
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
+#include <map>
 #include <sstream>
+
+static std::map<std::string, int> g_startStrength;
 
 bool loadData() {
     std::wstring path = g_dir + L"\\GangTerritories\\gang_territories.json";
@@ -114,6 +117,7 @@ bool loadData() {
                 z.strength[id] = clampByte(int(value.n));
             }
         }
+        g_startStrength[z.infoId] = strengthOf(z, dominant(z));
         if (const Json* polygon = node.get("polygon")) {
             std::vector<GridPoint> points;
             for (const Json& p : polygon->a) points.push_back({float(p.num("x")), float(p.num("y"))});
@@ -233,6 +237,15 @@ void loadSave() {
             for (const auto& [gangId, value] : st->o) {
                 if (!g_gangs.count(gangId) || value.type != Json::NUM) continue;
                 z.strength[gangId] = clampByte(int(value.n));
+            }
+            // Older saves started every rival zone at 35. A zone still on that
+            // uniform value takes the new starting density.
+            std::string owner = dominant(z);
+            auto start = g_startStrength.find(z.infoId);
+            if (!owner.empty() && strengthOf(z, owner) == 35 && start != g_startStrength.end() &&
+                start->second != 35) {
+                for (auto& [gangId, value] : z.strength) value = 0;
+                z.strength[owner] = start->second;
             }
         }
     }

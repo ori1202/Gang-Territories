@@ -71,6 +71,8 @@ struct TurfMember {
     Ped ped;
     bool onFoot = true; // street spawn; updated while alive, before death/ejection
     bool high = false; // high on crack; cannot be recruited
+    int squad = -1;
+    bool leader = false;
 };
 
 struct Zone {
@@ -78,6 +80,8 @@ struct Zone {
     bool warEligible = true;
     int defenders = 3;
     int memberWant = 0;
+    std::vector<int> squadPlan;
+    uint64_t walkAt = 0;
     std::map<std::string, int> strength;
     std::vector<Part> parts; // boxes built from the zone polygon and kept for play
     std::vector<GridPoint> polygon;
@@ -133,6 +137,8 @@ struct WaveMember {
     Vector3 lastPosition;
     float checkMs = 0;
     float strandedMs = 0;
+    uint32_t weapon = 0;
+    uint64_t rearmAt = 0;
 };
 extern std::vector<WaveMember> g_wave;
 extern std::vector<Ped> g_recruits;
@@ -200,6 +206,7 @@ void holdPeace(Ped p, uint32_t group);
 bool grantGun(Ped p, uint32_t weapon, bool equip);
 void clearWeaponRequests();
 void arm(Ped p, uint32_t weapon, int accuracy);
+void holdWeapon(Ped p, uint32_t weapon);
 void attack(Ped p, Ped player, uint32_t group);
 void fightGang(Ped p, Ped target);
 void holdPolice(bool on);
@@ -283,6 +290,7 @@ void clearZonePeds(Zone& z);
 void clearDebugHigh();
 bool debugHighPed(Ped p);
 void spawnAmbient(Zone& z, const Vector3& player);
+void walkZone(Zone& z);
 #ifdef GT_DEV
 void spawnCrackNear();
 #endif

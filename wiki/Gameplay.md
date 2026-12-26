@@ -7,7 +7,7 @@
 3. Watch the panel on the left. Outside a zone it shows how much turf San4San holds, cash, and respect. Inside a zone it shows the owner and the strength numbers.
 4. Look at a San4San member and press Space on RECRUITE. Crew size depends on respect.
 5. In a vehicle, horn near San4San members on owned turf. They get in and stay in the car.
-6. Drive onto rival turf. Rival gang members attack. Horn crew get out and fight them.
+6. Drive onto rival turf. Rival gang members attack. Horn crew get out and fight them. Before a war, a rival zone has 3 to 6 members walking in groups of 3 or 4, and sometimes 2.
 7. Kill rival members to lower that gang's strength by 5. Three kills close together start a gang war.
 8. Stay in the war zone and clear the waves. After 10 seconds away the game warns you to return. After 30 seconds away the war fails.
 9. If your turf is under attack, get there before the timer runs out and clear the attackers.
@@ -51,7 +51,11 @@ Jason and Lucia are in San4San. Changing gangs is not implemented.
 
 Each zone has a strength value for every gang. The gang with the highest strength owns the zone. The map draws each zone as a polygon. Jason's House keeps the San4San S4 badge. Rival turf and rival gang members show in red on the minimap.
 
+Defense has three levels, taken from the controlling gang's strength. Light turf is under 30, moderate turf is 30 to 49, and heavy turf is 50 or more. The map stacks the same zone fill once for light turf, twice for moderate turf, and three times for heavy turf, so a stronger hold reads as a darker shade of that gang's color.
+
 Killing a rival gang member lowers that gang's strength by 5. Three kills close together start a gang war. A war has three waves. Winning the war takes the zone.
+
+The first wave carries baseball bats, pistols, and Micro SMGs. Heavy turf may add a few SMGs. From the second wave, light turf brings Micro SMGs, and tougher turf brings SMGs and AK-47s. The third wave is mostly AK-47s, with a few SMGs.
 
 Rival gangs can also attack owned turf. The panel shows the attack and the time left to arrive.
 

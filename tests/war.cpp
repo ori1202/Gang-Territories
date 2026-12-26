@@ -202,10 +202,16 @@ int main() {
     dead.insert({6,7,9,99});
     scanKills(player, 0, 200);
     assert(home.kills.times.size() == 2 && g_fight == -1);
-    // A third shot from the car starts the war just inside the rolling window.
-    dead.insert(8);
-    scanKills(player, 0, 300199);
-    assert(g_waveNumber == 1 && g_ferocity == 2 && policeCapped);
+    // A gang member's kill counts when that member is close to the player.
+    g_recruits = {Ped{50, 0}};
+    positions[50] = {4, 0, playerZ};
+    home.peds.push_back({{10}});
+    killers[10] = 50;
+    scanKills(player, 0, 210);
+    dead.insert(10);
+    scanKills(player, 0, 220);
+    assert(g_waveNumber == 1 && g_ferocity == 2 && policeCapped && g_fight == 0);
+    g_recruits.clear();
     riding.clear();
     playerCar = {};
     spawns.clear();
@@ -242,7 +248,7 @@ int main() {
         (i < 5 ? dead : downed).insert(g_wave[i].ped.a);
     advance(10);
     assert(g_waveNumber == 2 && !playerControls(home));
-    advance(3999);
+    advance(9999);
     assert(g_offense == Offense::Waiting && g_wave.empty());
     // No contiguous formation fits. One model also never streams.
     alternatingObstacles = true;
@@ -259,7 +265,7 @@ int main() {
     alternatingObstacles = false;
     g_gangs["PTT"].models = {1};
     collisionLoaded = false;
-    advance(4000);
+    advance(10000);
     assert(collisionRequests && g_wave.empty() && g_pending == 12);
     collisionLoaded = true;
     visible = true;
@@ -293,7 +299,7 @@ int main() {
     scanKills(player, 0, 500000);
     assert(g_waveNumber == 1 && policeCapped);
     occupied = true;
-    advance(4000);
+    advance(10000);
     advance(20000);
     assert(g_fight == -1 && !policeCapped && !playerControls(home) && g_respect == 45);
     assert(gt::recoverWorld(false, false, true) == gt::Recover::None);

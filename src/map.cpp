@@ -219,13 +219,15 @@ void showZone(Zone& z) {
             HUD::SET_BLIP_SPRITE(b, joaat("blip_null"), FALSE);
         if (!z.pulse) MAP::BLIP_ADD_MODIFIER(b, joaat("blip_modifier_short_range"));
     }
+    // Only Jason's House keeps a map label, the San4San S4 badge.
     uint32_t badge = 0;
-    if (z.pulse) badge = g_badgeStyle["WAR"];
-    else if (g_badgeStyle.count(owner)) badge = g_badgeStyle[owner];
-    if (z.pulse && !badge) badge = joaat("blip_style_heat_vehicle");
+    if (z.id == "jason_house") {
+        auto it = g_badgeStyle.find(g_cfg.playerGang);
+        if (it != g_badgeStyle.end()) badge = it->second;
+    }
     if (badge) {
         z.badge = MAP::BLIP_ADD_FOR_COORDS(badge, center);
-        if (z.badge && !z.pulse) MAP::BLIP_ADD_MODIFIER(z.badge, joaat("blip_modifier_short_range"));
+        if (z.badge) MAP::BLIP_ADD_MODIFIER(z.badge, joaat("blip_modifier_short_range"));
     }
     z.shown = key;
     logf("map %s owner=%s polygon=%s layers=%d vol=%d blip=%d badge=%d", z.id.c_str(),
@@ -321,12 +323,15 @@ void pauseGangs() {
     resetWar();
     clearWeaponRequests();
     clearEnemyMarks();
+    clearRecruitMarks();
     releaseWave();
     clearInvasionCars();
     clearPatrol();
     for (Ped p : g_recruits) deletePed(p);
     g_recruits.clear();
     resetCrew();
+    clearDebugHigh();
+    clearGangLook();
     for (Zone& z : g_zones) {
         clearZonePeds(z);
         clearFill(z);
@@ -419,16 +424,28 @@ static void markEnemy(Ped p) {
     blip = addEnemyBlip(p);
 }
 
+static bool inSight(Ped p) {
+    Ped player = me();
+    if (!player.valid()) return false;
+    Vector3 a = coords(p), b = coords(player);
+    if (dist2(a.x, a.y, b.x, b.y) > 55.f * 55.f) return false;
+    return ENTITY::IS_ENTITY_ON_SCREEN(p) || dist2(a.x, a.y, b.x, b.y) <= 28.f * 28.f;
+}
+
 void tickEnemyMarks() {
     std::map<uint64_t, bool> live;
     auto consider = [&](Ped p) {
-        if (killed(p)) return;
+        if (killed(p) || !inSight(p)) {
+            dropEnemyMark(p);
+            return;
+        }
         live[pedKey(p)] = true;
         markEnemy(p);
     };
     for (const Zone& z : g_zones) {
         std::string owner = dominant(z);
         if (owner.empty() || owner == g_cfg.playerGang) continue;
+        if (!z.provoked && !(g_fight >= 0 && &g_zones[g_fight] == &z)) continue;
         for (const auto& member : z.peds) consider(member.ped);
     }
     for (const auto& member : g_wave) consider(member.ped);
@@ -439,6 +456,43 @@ void tickEnemyMarks() {
         }
         removeBlip(it->second);
         it = g_enemyBlips.erase(it);
+    }
+}
+
+static std::map<uint64_t, int> g_recruitBlips;
+
+static int addRecruitBlip(Ped p) {
+    int b = MAP::BLIP_ADD_FOR_COORDS(joaat("blip_style_companion"), coords(p));
+    if (!b || b == -1) return 0;
+    int attached = vh::invoke<int>(0x62918CED7CBC0752ull, b, p, int(0x48C76438u), 0, TRUE);
+    if (attached != 0 && attached != -1) b = attached;
+    HUD::SET_BLIP_SPRITE(b, joaat("blip_npc"), FALSE);
+    HUD::SET_BLIP_SCALE(b, 0.8f);
+    return b;
+}
+
+void clearRecruitMarks() {
+    for (auto& [key, blip] : g_recruitBlips) removeBlip(blip);
+    g_recruitBlips.clear();
+}
+
+void tickRecruitMarks() {
+    std::map<uint64_t, bool> live;
+    for (Ped p : g_recruits) {
+        if (killed(p)) continue;
+        uint64_t key = pedKey(p);
+        live[key] = true;
+        int& blip = g_recruitBlips[key];
+        if (blip && HUD::DOES_BLIP_EXIST(blip)) continue;
+        blip = addRecruitBlip(p);
+    }
+    for (auto it = g_recruitBlips.begin(); it != g_recruitBlips.end();) {
+        if (live.count(it->first)) {
+            ++it;
+            continue;
+        }
+        removeBlip(it->second);
+        it = g_recruitBlips.erase(it);
     }
 }
 
@@ -453,9 +507,12 @@ void forgetWorld() {
     clearPatrol();
     forgetVehicles();
     g_enemyBlips.clear();
+    clearRecruitMarks();
     g_recruits.clear();
     resetCrew();
     g_volumes.clear();
+    clearDebugHigh();
+    clearGangLook();
     for (Zone& z : g_zones) {
         clearZonePeds(z);
         z.bike = Vehicle{};

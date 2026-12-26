@@ -46,16 +46,40 @@ static float stalledMs = 0;
 static void prepareWave() {
     releaseWave();
     g_offense = Offense::Waiting;
-    g_waveWait = g_bal.waveGapMs;
+    g_waveWait = std::max(10000.f, g_bal.waveGapMs);
     stalledMs = 0;
     g_pending = gt::waveSize(++g_waveNumber);
     logf("wave %d queued: %d members", g_waveNumber, g_pending);
 }
 
+static bool nearPlayer(Ped player, Ped other) {
+    if (!exists(other)) return false;
+    Vector3 a = coords(other), b = coords(player);
+    float range = g_bal.crewFightRange;
+    return dist2(a.x, a.y, b.x, b.y) <= range * range;
+}
+
+static bool gangKill(Ped player, Ped victim) {
+    Entity source = PED::GET_PED_SOURCE_OF_DEATH(victim);
+    if (!source.valid()) return false;
+    for (Ped recruit : g_recruits) {
+        if (source == recruit && nearPlayer(player, recruit)) return true;
+    }
+    for (const Zone& z : g_zones) {
+        if (dominant(z) != g_cfg.playerGang) continue;
+        for (const auto& member : z.peds) {
+            if (source == member.ped && nearPlayer(player, member.ped)) return true;
+        }
+    }
+    return false;
+}
+
 static bool playerKill(Ped player, Ped victim) {
     Entity source = PED::GET_PED_SOURCE_OF_DEATH(victim);
     if (source == player) return true;
-    return source.valid() && source == playerVehicle(player) && VEHICLE::GET_DRIVER_OF_VEHICLE(source) == player;
+    if (source.valid() && source == playerVehicle(player) && VEHICLE::GET_DRIVER_OF_VEHICLE(source) == player)
+        return true;
+    return gangKill(player, victim);
 }
 
 void scanKills(Ped player, int current, uint32_t timer) {

@@ -34,7 +34,7 @@ For the balance debug window:
 ./build.sh dev
 ```
 
-That writes `build/GangTerritories.dev.asi`. In game, F3 opens the balance window. Up and Down select a value. F4 lowers it. F5 raises it. F6 opens the grid window for polygon cover values. F8 finds the seed with the fewest boxes, and F9 finds the seed with the most. F11 opens the dev menu. R stamps the player's position, puts a floating prop there, and adds a polygon corner. E undoes the last stamp. Q toggles infinite lives and noclip. F asks for a label name, then saves `GangTerritories/drawn_polygon.json`. T shows the drawn polygons as police event zones, one fill per cover box. WASD moves toward the camera look, Space goes up, Ctrl goes down, and Shift flies faster.
+That writes `build/GangTerritories.dev.asi`. In game, F3 opens the balance window. Up and Down select a value. F4 lowers it. F5 raises it. F6 opens the grid window for polygon cover values. F8 finds the seed with the fewest boxes, and F9 finds the seed with the most. F11 opens the dev menu. R stamps the player's position, puts a floating prop there, and adds a polygon corner. E undoes the last stamp. Q toggles infinite lives and noclip. F asks for a label name, then saves `GangTerritories/drawn_polygon.json`. T shows the drawn polygons as police event zones, one fill per cover box. N spawns a San4San member high on crack near the player. WASD moves toward the camera look, Space goes up, Ctrl goes down, and Shift flies faster.
 
 ## Install
 
@@ -51,7 +51,7 @@ The plugin writes its log to `plugins/GangTerritories.log` and its save to `plug
 3. Watch the panel on the left. It shows the zone, the owner, gang strength, cash, and respect.
 4. Drive onto owned turf in a vehicle and horn near San4San members. They get in and stay in the car.
 5. Drive onto rival turf. Rival gang members attack. Your crew gets out and fights them.
-6. Kill three rival members who are on foot, within five minutes, while you are in that enemy zone. You can be on foot or in a car. Patrol drivers and passengers do not count.
+6. Kill three rival members who are on foot, within five minutes, while you are in that enemy zone. You can be on foot or in a car. A nearby gang member's kill also counts. Patrol drivers and passengers do not count.
 7. Stay in the war zone and clear three waves: 8, then 10, then 12 members. Leaving for too long fails the war. The zone becomes yours only after the third wave.
 8. If your turf is under attack, a red mark appears on the map. You have five minutes to get there and clear the attackers.
 
@@ -59,10 +59,12 @@ A gang war does not clear your wanted level, but it stops the wanted level from 
 
 ## What you can do
 
-- See each Key Lento zone on the map as a polygon with a gang badge.
+- See each Key Lento zone on the map as a polygon. Jason's House keeps the San4San S4 badge.
 - Check who owns a zone and how strong each gang is.
-- Recruit San4San members by walking up to them on owned turf, once respect is high enough.
-- Horn a vehicle near San4San members to fill the car with crew.
+- Look at a San4San member and press Space on RECRUITE to recruit them, once respect is high enough.
+- Look at a San4San member and the prompt names them san4san. Greet becomes RECRUITE. A recruited member shows DISENGAGE. Space uses that option.
+- Horn a vehicle near San4San members to fill the car with crew. The crew is capped at 3.
+- Recruited members show a green mark on the map.
 - Take crew onto rival turf and fight the gang that holds it.
 - Start a gang war by killing three rival members on foot, then take the zone by winning all three waves.
 - Defend owned turf when a rival gang attacks it.

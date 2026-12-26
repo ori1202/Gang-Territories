@@ -68,6 +68,15 @@ void enroll(Ped p, uint32_t group, bool friendly) {
     PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p, FALSE);
 }
 
+void holdPeace(Ped p, uint32_t group) {
+    ENTITY::SET_ENTITY_AS_MISSION_ENTITY(p, TRUE, TRUE);
+    alignas(16) uint64_t out[2] = {};
+    PED::ADD_RELATIONSHIP_GROUP(int(group), reinterpret_cast<uint64_t>(out));
+    setRel(group, REL_IGNORE);
+    PED::SET_PED_RELATIONSHIP_GROUP_HASH(p, group);
+    PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p, TRUE);
+}
+
 bool pressingHorn(Ped player) {
     return vh::invoke<BOOL>(0x379EC409C764E2E7ull, player) != FALSE;
 }
@@ -170,17 +179,105 @@ static Ped fightTarget(Ped enemy, Ped player) {
     return best;
 }
 
+static bool hurtByPlayer(Ped p, Ped player) {
+    if (ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY(p, player, TRUE, TRUE)) return true;
+    Vehicle car = playerVehicle(player);
+    return car.valid() && ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY(p, car, TRUE, TRUE);
+}
+
+static void noteProvocation(Zone& z, Ped player) {
+    if (z.provoked) return;
+    if (g_fight >= 0 && &g_zones[g_fight] == &z) {
+        z.provoked = true;
+        return;
+    }
+    for (const auto& member : z.peds) {
+        if (!exists(member.ped)) continue;
+        if (!hurtByPlayer(member.ped, player)) continue;
+        z.provoked = true;
+        ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY(member.ped);
+        logf("%s provoked by the player", z.id.c_str());
+        return;
+    }
+}
+
+bool playerGangPed(Ped p) {
+    if (!p.valid()) return false;
+    if (p == me()) return true;
+    for (Ped recruit : g_recruits)
+        if (recruit == p) return true;
+    for (const Zone& z : g_zones) {
+        if (dominant(z) != g_cfg.playerGang) continue;
+        for (const auto& member : z.peds)
+            if (member.ped == p) return true;
+    }
+    return false;
+}
+
+Ped playerThreat(Ped player) {
+    using WorldGetAll = int (*)(int, Entity*, int);
+    static WorldGetAll getAll = reinterpret_cast<WorldGetAll>(
+        GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "worldGetAll"));
+    if (!getAll || !player.valid()) return Ped{};
+    Entity list[128]{};
+    int n = getAll(0, list, 128);
+    Ped best{};
+    float bestD = 55.f * 55.f;
+    Vector3 pc = coords(player);
+    for (int i = 0; i < n; ++i) {
+        Ped p = list[i];
+        if (!exists(p) || killed(p) || playerGangPed(p)) continue;
+        Vector3 c = coords(p);
+        float d = dist2(c.x, c.y, pc.x, pc.y);
+        if (d > bestD) continue;
+        bool fighting = PED::IS_PED_IN_COMBAT(p, player);
+        bool hurt = ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY(player, p, TRUE, TRUE);
+        if (!fighting && !hurt) continue;
+        best = p;
+        bestD = d;
+    }
+    return best;
+}
+
 void tickCombat(Ped player, int current) {
     equipReadyGuns();
+    Ped threat = playerThreat(player);
+    if (threat.valid()) {
+        for (Zone& z : g_zones) {
+            if (dominant(z) != g_cfg.playerGang) continue;
+            for (const auto& member : z.peds) {
+                Ped p = member.ped;
+                if (killed(p) || member.high) continue;
+                Vector3 c = coords(p);
+                Vector3 pc = coords(player);
+                if (dist2(c.x, c.y, pc.x, pc.y) > 55.f * 55.f) continue;
+                if (PED::IS_PED_IN_COMBAT(p, player)) TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
+                fightGang(p, threat);
+            }
+        }
+    } else {
+        for (Zone& z : g_zones) {
+            if (dominant(z) != g_cfg.playerGang) continue;
+            for (const auto& member : z.peds) {
+                Ped p = member.ped;
+                if (killed(p)) continue;
+                if (!PED::IS_PED_IN_COMBAT(p, player)) continue;
+                TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
+                TASK::TASK_WANDER_IN_AREA(p, coords(p), 28.f, 2.f, 4.f, FALSE);
+            }
+        }
+    }
     if (current >= 0) {
         Zone& z = g_zones[current];
         std::string owner = dominant(z);
         if (owner != g_cfg.playerGang) {
+            noteProvocation(z, player);
             auto it = g_gangs.find(owner);
             uint32_t group = it == g_gangs.end() ? 0 : it->second.group;
             for (const auto& member : z.peds) {
                 Ped p = member.ped;
                 if (killed(p)) continue;
+                if (!z.provoked) continue;
                 Ped target = fightTarget(p, player);
                 if (!PED::IS_PED_IN_COMBAT(p, target)) {
                     attack(p, target, group);

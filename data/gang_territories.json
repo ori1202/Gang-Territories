@@ -290,7 +290,7 @@
       "info_id": "jason_house",
       "name": "Jason's House",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "SAN4SAN": 40
       },
@@ -417,7 +417,7 @@
       "info_id": "kl_topleft1_1",
       "name": "Key Lento North 1",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "GUARDIA": 35
       },
@@ -500,7 +500,7 @@
       "info_id": "kl_topleft1_2",
       "name": "Key Lento North 2",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "KINGFISHERS": 35
       },
@@ -583,7 +583,7 @@
       "info_id": "kl_topleft1_3",
       "name": "Key Lento North 3",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "KOLT": 35
       },
@@ -666,7 +666,7 @@
       "info_id": "kl_topleft1_4",
       "name": "Key Lento North 4",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "KINGFISHERS": 35
       },
@@ -749,7 +749,7 @@
       "info_id": "kl_topleft1_5",
       "name": "Key Lento North 5",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "MARABUNTA": 35
       },
@@ -823,7 +823,7 @@
       "info_id": "kl2_1",
       "name": "Key Lento East 1",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "GUARDIA": 35
       },
@@ -914,7 +914,7 @@
       "info_id": "kl2_2",
       "name": "Key Lento East 2",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "FINAL_CHAPTER": 35
       },
@@ -1005,7 +1005,7 @@
       "info_id": "kl2_3",
       "name": "Key Lento East 3",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "BALKAN": 35
       },
@@ -1096,7 +1096,7 @@
       "info_id": "kl2_4",
       "name": "Key Lento East 4",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "PTT": 35
       },
@@ -1187,7 +1187,7 @@
       "info_id": "kl2_5",
       "name": "Key Lento East 5",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "KOLT": 35
       },
@@ -1260,7 +1260,7 @@
       "info_id": "kl3_1",
       "name": "Key Lento South 1",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "PTT": 35
       },
@@ -1363,7 +1363,7 @@
       "info_id": "kl3_2",
       "name": "Key Lento South 2",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "MARABUNTA": 35
       },
@@ -1466,7 +1466,7 @@
       "info_id": "kl3_3",
       "name": "Key Lento South 3",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "KINGFISHERS": 35
       },
@@ -1569,7 +1569,7 @@
       "info_id": "kl3_4",
       "name": "Key Lento South 4",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "MARABUNTA": 35
       },
@@ -1672,7 +1672,7 @@
       "info_id": "kl3_5",
       "name": "Key Lento South 5",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "KINGFISHERS": 35
       },
@@ -1775,7 +1775,7 @@
       "info_id": "kl3_6",
       "name": "Key Lento South 6",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "KOLT": 35
       },
@@ -1878,7 +1878,7 @@
       "info_id": "kl3_7",
       "name": "Key Lento South 7",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "FINAL_CHAPTER": 35
       },
@@ -1981,7 +1981,7 @@
       "info_id": "kl3_8",
       "name": "Key Lento South 8",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "FINAL_CHAPTER": 35
       },
@@ -2075,7 +2075,7 @@
       "info_id": "kl4_1",
       "name": "Key Lento Southwest 1",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "BALKAN": 35
       },
@@ -2182,7 +2182,7 @@
       "info_id": "kl4_2",
       "name": "Key Lento Southwest 2",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "PTT": 35
       },
@@ -2289,7 +2289,7 @@
       "info_id": "kl4_3",
       "name": "Key Lento Southwest 3",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "PTT": 35
       },
@@ -2396,7 +2396,7 @@
       "info_id": "kl4_4",
       "name": "Key Lento Southwest 4",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "PTT": 35
       },
@@ -2503,7 +2503,7 @@
       "info_id": "kl4_5",
       "name": "Key Lento Southwest 5",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "KOLT": 35
       },
@@ -2610,7 +2610,7 @@
       "info_id": "kl4_6",
       "name": "Key Lento Southwest 6",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "POLILLA": 35
       },
@@ -2717,7 +2717,7 @@
       "info_id": "kl4_7",
       "name": "Key Lento Southwest 7",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "MARABUNTA": 35
       },
@@ -2824,7 +2824,7 @@
       "info_id": "kl4_8",
       "name": "Key Lento Southwest 8",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "FINAL_CHAPTER": 35
       },
@@ -2931,7 +2931,7 @@
       "info_id": "kl4_9",
       "name": "Key Lento Southwest 9",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "MARABUNTA": 35
       },
@@ -3038,7 +3038,7 @@
       "info_id": "kl4_10",
       "name": "Key Lento Southwest 10",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "FINAL_CHAPTER": 35
       },
@@ -3136,7 +3136,7 @@
       "info_id": "kl5_1",
       "name": "Key Lento West Shore 1",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "FINAL_CHAPTER": 35
       },
@@ -3259,7 +3259,7 @@
       "info_id": "kl5_2",
       "name": "Key Lento West Shore 2",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "BALKAN": 35
       },
@@ -3382,7 +3382,7 @@
       "info_id": "kl5_3",
       "name": "Key Lento West Shore 3",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "FINAL_CHAPTER": 35
       },
@@ -3505,7 +3505,7 @@
       "info_id": "kl5_4",
       "name": "Key Lento West Shore 4",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "FINAL_CHAPTER": 35
       },
@@ -3628,7 +3628,7 @@
       "info_id": "kl5_5",
       "name": "Key Lento West Shore 5",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "BALKAN": 35
       },
@@ -3751,7 +3751,7 @@
       "info_id": "kl5_6",
       "name": "Key Lento West Shore 6",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "PTT": 35
       },
@@ -3874,7 +3874,7 @@
       "info_id": "kl5_7",
       "name": "Key Lento West Shore 7",
       "war_eligible": true,
-      "defenders": 3,
+      "defenders": 10,
       "strength": {
         "KOLT": 35
       },

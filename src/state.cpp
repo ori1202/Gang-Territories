@@ -11,6 +11,7 @@ Balance g_bal;
 void resetBalance() { g_bal = Balance{}; }
 
 void applyBalance() {
+    if (g_bal.waveGapMs < 10000.f) g_bal.waveGapMs = 10000.f;
     g_cfg.incomeBase = g_bal.incomeBase;
     g_cfg.incomeEvery = g_bal.incomeEvery;
     g_cfg.attackMinMs = g_bal.attackMinMs;

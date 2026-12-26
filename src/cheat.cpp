@@ -106,7 +106,7 @@ static void toggleCheat() {
 static void drawMenu() {
     Ped player = me();
     Vector3 pos = coords(player);
-    const float x = 0.02f, y = 0.40f, w = 0.38f, h = 0.22f;
+    const float x = 0.02f, y = 0.40f, w = 0.38f, h = 0.25f;
     drawRect(x, y, w, h, 0x0D0A1AE0);
     drawRect(x, y, 0.004f, h, 0x42C6FFFF);
     drawText("DEV MENU", x + 0.012f, y + 0.006f, 0.018f, 0x7AD7FFFF, 0);
@@ -118,10 +118,11 @@ static void drawMenu() {
     drawText("F  name and save polygon", x + 0.012f, y + 0.110f, 0.014f, 0xFFFFFFFF, 0);
     drawText(polyPoliceOn() ? "T  police cover view  ON" : "T  police cover view  OFF",
              x + 0.012f, y + 0.130f, 0.014f, polyPoliceOn() ? 0x7AD7FFFF : 0xFFFFFFFF, 0);
+    drawText("N  spawn crack head near me", x + 0.012f, y + 0.150f, 0.014f, 0xFFFFFFFF, 0);
     char line[128];
     snprintf(line, sizeof(line), "Points %d   here %.1f, %.1f", polyPointCount(), pos.x, pos.y);
-    drawText(line, x + 0.012f, y + 0.154f, 0.013f, 0xF5EFFFC0, 0);
-    if (g_on) drawText("WASD look  Space up  Ctrl down", x + 0.012f, y + 0.176f, 0.012f, 0xF5EFFFC0, 0);
+    drawText(line, x + 0.012f, y + 0.174f, 0.013f, 0xF5EFFFC0, 0);
+    if (g_on) drawText("WASD look  Space up  Ctrl down", x + 0.012f, y + 0.196f, 0.012f, 0xF5EFFFC0, 0);
 }
 
 void tickCheat() {
@@ -133,6 +134,7 @@ void tickCheat() {
         g_was['Q'] = (GetAsyncKeyState('Q') & 0x8000) != 0;
         g_was['F'] = (GetAsyncKeyState('F') & 0x8000) != 0;
         g_was['T'] = (GetAsyncKeyState('T') & 0x8000) != 0;
+        g_was['N'] = (GetAsyncKeyState('N') & 0x8000) != 0;
         logf("dev menu %s", g_menu ? "open" : "closed");
     }
     if (g_menu && polyNaming()) {
@@ -142,6 +144,7 @@ void tickCheat() {
         g_was['Q'] = (GetAsyncKeyState('Q') & 0x8000) != 0;
         g_was['F'] = (GetAsyncKeyState('F') & 0x8000) != 0;
         g_was['T'] = (GetAsyncKeyState('T') & 0x8000) != 0;
+        g_was['N'] = (GetAsyncKeyState('N') & 0x8000) != 0;
     } else if (g_menu) {
         blockGameKey(VK_F11);
         blockGameKey('R');
@@ -149,11 +152,13 @@ void tickCheat() {
         blockGameKey('Q');
         blockGameKey('F');
         blockGameKey('T');
+        blockGameKey('N');
         if (tapped('R')) polyStamp();
         if (tapped('E')) polyUndo();
         if (tapped('Q')) toggleCheat();
         if (tapped('F')) polySave();
         if (tapped('T')) polyTogglePolice();
+        if (tapped('N')) spawnCrackNear();
         drawMenu();
     } else {
         g_was['R'] = (GetAsyncKeyState('R') & 0x8000) != 0;
@@ -161,6 +166,7 @@ void tickCheat() {
         g_was['Q'] = (GetAsyncKeyState('Q') & 0x8000) != 0;
         g_was['F'] = (GetAsyncKeyState('F') & 0x8000) != 0;
         g_was['T'] = (GetAsyncKeyState('T') & 0x8000) != 0;
+        g_was['N'] = (GetAsyncKeyState('N') & 0x8000) != 0;
         if (g_on) {
             drawRect(0.02f, 0.40f, 0.28f, 0.07f, 0x0D0A1AE0);
             drawText("CHEAT  Q in F11 menu", 0.032f, 0.408f, 0.014f, 0x7AD7FFFF, 0);

@@ -92,11 +92,13 @@ static void mainFiber() {
         else tickDefense(player, pos, dt * 1000.f);
         tickPop(pos);
         tickVehicles(player, pos, dt * 1000.f);
+        tickGangLook(player);
         tickRecruit(player, current);
         tickCombat(player, current);
         setupMapLooks();
         refreshMaps();
         tickEnemyMarks();
+        tickRecruitMarks();
         drawHud(current);
 #ifdef GT_DEV
         tickDebug();

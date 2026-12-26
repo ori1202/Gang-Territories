@@ -2,6 +2,21 @@
 
 Gang Territories is still a beta. Each release is a GitHub prerelease.
 
+## v0.5.0 — 2026-12-26
+
+- Rival gang members stay peaceful and walk around until the player provokes them. Unprovoked rivals are not marked red.
+- Enemy marks show only while the enemy is in sight.
+- War waves wait at least 10 seconds.
+- A gang car spawn blocks another car within 7 meters for 6 hours only while a gang car is still there, so zone cars can spawn again later.
+- A nearby gang member's kill counts toward starting a war.
+- Recruited members on foot do not shoot rivals before the first wave. Recruits in a car may shoot earlier.
+- Each zone keeps 8 to 12 members. Dead members are replaced unless a rival is taking the zone.
+- One to three times, one San4San member is high and cannot be recruited.
+- The map keeps the San4San S4 badge on Jason's House and drops the other zone labels.
+- Look at a San4San member and press Space on RECRUITE. A recruited member shows DISENGAGE. Walking up no longer recruits.
+- The crew is capped at 3. Recruited members show a green mark on the map.
+- In a San4San zone, gang members and recruits fight an NPC who is shooting the player.
+
 ## v0.4.1 — 2026-12-26
 
 - Gang and zone data is built into `GangTerritories.asi`. Installing the plugin is enough.

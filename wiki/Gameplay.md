@@ -5,7 +5,7 @@
 1. Load story mode as Jason or Lucia. Both start in San4San with 20 respect.
 2. Go to Key Lento. Jason's House is San4San turf. The other drawn Key Lento regions start under rival gangs.
 3. Watch the panel on the left. Outside a zone it shows how much turf San4San holds, cash, and respect. Inside a zone it shows the owner and the strength numbers.
-4. On owned turf, walk up to San4San members to recruit them. Crew size depends on respect.
+4. Look at a San4San member and press Space on RECRUITE. Crew size depends on respect.
 5. In a vehicle, horn near San4San members on owned turf. They get in and stay in the car.
 6. Drive onto rival turf. Rival gang members attack. Horn crew get out and fight them.
 7. Kill rival members to lower that gang's strength by 5. Three kills close together start a gang war.
@@ -16,9 +16,9 @@ Police stay out of a gang fight. Loading a saved game puts the zones, badges, an
 
 ## What you can do
 
-- See each Key Lento zone on the map as a polygon with a gang badge.
+- See each Key Lento zone on the map as a polygon. Jason's House keeps the San4San S4 badge.
 - Check who owns a zone and how strong each gang is.
-- Recruit San4San members on owned turf.
+- Look at a San4San member and press Space on RECRUITE.
 - Horn a vehicle near San4San members to fill the car with crew.
 - Take crew onto rival turf and fight the gang that holds it.
 - Start a gang war by killing rival members, then take the zone by winning the waves.
@@ -49,7 +49,7 @@ Jason and Lucia are in San4San. Changing gangs is not implemented.
 
 ## Turf
 
-Each zone has a strength value for every gang. The gang with the highest strength owns the zone. The map draws each zone as a polygon with a gang badge. Rival turf and rival gang members show in red on the minimap.
+Each zone has a strength value for every gang. The gang with the highest strength owns the zone. The map draws each zone as a polygon. Jason's House keeps the San4San S4 badge. Rival turf and rival gang members show in red on the minimap.
 
 Killing a rival gang member lowers that gang's strength by 5. Three kills close together start a gang war. A war has three waves. Winning the war takes the zone.
 
@@ -57,7 +57,7 @@ Rival gangs can also attack owned turf. The panel shows the attack and the time 
 
 ## Crew
 
-On owned turf, nearby San4San members can join the player once respect is high enough. Horn a vehicle near them and they get in and stay in. While you and a gang member are in your car, that member has 5 times normal health. The crew fights rival gangs. A crew death costs respect.
+Looking at a San4San member names them san4san, and Greet becomes RECRUITE. Walking up does not recruit them. Looking at a recruited member shows DISENGAGE. Space uses that option. Horn a vehicle near them and they get in and stay in. The crew is capped at 3, and each recruited member shows a green mark on the map. While you and a gang member are in your car, that member has 5 times normal health. The crew fights rival gangs. A crew death costs respect.
 
 Respect starts at 20. At 20 respect each zone also gets one bike. A gang member can take that bike and follow your car. Higher respect puts more gang cars at each zone and gives gangs better weapons. Rival gangs try to take San4San turf every 30 to 50 minutes.
 

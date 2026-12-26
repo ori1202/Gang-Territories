@@ -16,6 +16,7 @@
 
 constexpr uint32_t PLAYER_GROUP = 0x6F0783F5;
 constexpr int REL_LIKE = 1;
+constexpr int REL_IGNORE = 3;
 constexpr int REL_HATE = 5;
 constexpr int COMBAT_FLAGS = 0;
 constexpr int COMBAT_THREAT = 16;
@@ -26,7 +27,7 @@ struct Balance {
     float crewFightRange = 55.f;
     float recruitRange = 8.f;
     int gangAreaMin = 1;
-    float waveGapMs = 4000.f;
+    float waveGapMs = 10000.f;
     float leaveWarnMs = 10000.f;
     float leaveFailMs = 30000.f;
     float leavePad = 50.f;
@@ -39,7 +40,7 @@ struct Balance {
     int defendSuccess = 10;
     int defenders = 3;
     int recruitNeedRespect = 1;
-    int recruitMax = 7;
+    int recruitMax = 3;
     int incomeBase = 50;
     float incomeEvery = 20.f;
     float attackMinMs = 1800000.f;
@@ -69,12 +70,14 @@ struct Gang {
 struct TurfMember {
     Ped ped;
     bool onFoot = true; // street spawn; updated while alive, before death/ejection
+    bool high = false; // high on crack; cannot be recruited
 };
 
 struct Zone {
     std::string id, infoId, name;
     bool warEligible = true;
     int defenders = 3;
+    int memberWant = 0;
     std::map<std::string, int> strength;
     std::vector<Part> parts; // boxes built from the zone polygon and kept for play
     std::vector<GridPoint> polygon;
@@ -91,6 +94,7 @@ struct Zone {
     int badge = 0;
     bool active = false;
     bool pulse = false;
+    bool provoked = false;
     bool spawned = false;
     std::string shown;
     std::vector<TurfMember> peds;
@@ -192,6 +196,7 @@ float dist2(float ax, float ay, float bx, float by);
 void deletePed(Ped p);
 void deleteVehicle(Vehicle v);
 void enroll(Ped p, uint32_t group, bool friendly);
+void holdPeace(Ped p, uint32_t group);
 bool grantGun(Ped p, uint32_t weapon, bool equip);
 void clearWeaponRequests();
 void arm(Ped p, uint32_t weapon, int accuracy);
@@ -199,6 +204,8 @@ void attack(Ped p, Ped player, uint32_t group);
 void fightGang(Ped p, Ped target);
 void holdPolice(bool on);
 void tickCombat(Ped player, int current);
+Ped playerThreat(Ped player);
+bool playerGangPed(Ped p);
 bool pressingHorn(Ped player);
 Vehicle playerVehicle(Ped player);
 bool inVehicle(Ped p);
@@ -213,6 +220,8 @@ void applyBalance();
 void dropEnemyMark(Ped p);
 void clearEnemyMarks();
 void tickEnemyMarks();
+void tickRecruitMarks();
+void clearRecruitMarks();
 #ifdef GT_DEV
 void tickDebug();
 void tickGridDebug();
@@ -271,7 +280,12 @@ void registerGangCar(Vehicle car, const std::string& gang, bool bike);
 void retireGangCar(Vehicle car, bool despawnMoving = false);
 bool nearEventCar(float x, float y);
 void clearZonePeds(Zone& z);
+void clearDebugHigh();
+bool debugHighPed(Ped p);
 void spawnAmbient(Zone& z, const Vector3& player);
+#ifdef GT_DEV
+void spawnCrackNear();
+#endif
 void spawnWave(bool defend, const Vector3& pos, bool allowVisible);
 bool waveDone(Ped player, const Vector3& pos, int allowedStrays, float dtMs);
 void spawnInvasionCars();
@@ -294,4 +308,6 @@ void scanKills(Ped player, int current, uint32_t timer);
 
 int recruitCap();
 void tickRecruit(Ped player, int current);
+void tickGangLook(Ped player);
+void clearGangLook();
 void tickIncome(float dt);

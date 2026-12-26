@@ -28,7 +28,7 @@ Ped models are the game's model names, such as `g_m_m_san4san_00` and `g_m_y_ptt
 
 ## Zones
 
-A zone has an id, a display name, defenders, starting strength, and either a polygon outline or a list of boxes. `rot_offset` turns the city grid, `block` is the U1 square, and `z` plus `sz` set the volume height. The plugin covers a polygon with touching U1 squares and U2 rectangles of `block` by `2 * block`. There is no U3 or U4. Each zone is up to three touching boxes. `car_polygon` is the road area used to spawn gang cars. The map draws the joined boxes as a polygon with a gang badge. The generated boxes are written to `plugins/GangTerritories/boxes.json`.
+A zone has an id, a display name, defenders, starting strength, and either a polygon outline or a list of boxes. `rot_offset` turns the city grid, `block` is the U1 square, and `z` plus `sz` set the volume height. The plugin covers a polygon with touching U1 squares and U2 rectangles of `block` by `2 * block`. There is no U3 or U4. Each zone is up to three touching boxes. `car_polygon` is the road area used to spawn gang cars. The map draws the joined boxes as a polygon. Jason's House keeps the San4San S4 badge. The generated boxes are written to `plugins/GangTerritories/boxes.json`.
 
 Jason's House starts as San4San. The other Key Lento regions start under rival gangs. A leftover group of one or two boxes stays its own zone when a region cannot fill another group of three.
 

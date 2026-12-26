@@ -22,4 +22,4 @@ The running mod is the C++ ViceHook plugin in `src/`.
 | Jason's House | San4San |
 | Other Key Lento zones | Rival gangs |
 
-The map draws each zone as a polygon with a gang badge. The panel on the left shows the owner and the strength numbers.
+The map draws each zone as a polygon. Jason's House keeps the San4San S4 badge. The panel on the left shows the owner and the strength numbers.

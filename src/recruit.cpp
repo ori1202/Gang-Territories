@@ -4,15 +4,7 @@
 #include <map>
 
 int recruitCap() {
-    int cap = 0;
-    if (g_respect > 80) cap = 7;
-    else if (g_respect > 60) cap = 6;
-    else if (g_respect > 40) cap = 5;
-    else if (g_respect > 20) cap = 4;
-    else if (g_respect > 10) cap = 3;
-    else if (g_respect > float(g_bal.recruitNeedRespect)) cap = 2;
-    if (cap > g_bal.recruitMax) cap = g_bal.recruitMax;
-    return cap;
+    return 3;
 }
 
 struct Ride {
@@ -202,13 +194,230 @@ static void takeMember(Zone& z, int index, Vehicle veh, int seat) {
     logf("a %s member got in the car", gangLabel(g_cfg.playerGang).c_str());
 }
 
+using TextLabelSet = BOOL (*)(uint32_t, const char*);
+using TextLabelClear = void (*)(uint32_t);
+
+// The look-at name uses one of these two Stranger labels. Greet is INTERACT_GREET.
+constexpr uint32_t kStrangerA = 0xB849CC12;
+constexpr uint32_t kStrangerB = 0x5524A1B5;
+constexpr uint32_t kGreetLabel = 0x914B67CF;
+
+static bool g_lookLabels = false;
+static bool g_greetWas[3]{};
+static Ped g_lookMember{};
+static Ped g_released{};
+static uint64_t g_releaseUntil = 0;
+static uint64_t g_holdRecruitUntil = 0;
+static Ped g_latchPed{};
+static bool g_latchOffer = false;
+static bool g_latchDismiss = false;
+static uint64_t g_latchAt = 0;
+static uint64_t g_pressAt = 0;
+
+static TextLabelSet labelSet() {
+    static TextLabelSet fn = reinterpret_cast<TextLabelSet>(
+        GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "textLabelSet"));
+    return fn;
+}
+
+static TextLabelClear labelClear() {
+    static TextLabelClear fn = reinterpret_cast<TextLabelClear>(
+        GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "textLabelClear"));
+    return fn;
+}
+
+void clearGangLook() {
+    g_lookMember = Ped{};
+    g_latchPed = Ped{};
+    g_latchOffer = false;
+    g_latchDismiss = false;
+    g_pressAt = 0;
+    if (!g_lookLabels) return;
+    if (TextLabelClear clear = labelClear()) {
+        clear(kStrangerA);
+        clear(kStrangerB);
+        clear(kGreetLabel);
+    }
+    g_lookLabels = false;
+}
+
+static Ped lookTarget() {
+    alignas(16) Ped target{};
+    int player = PLAYER::GET_PLAYER_INDEX();
+    if (PLAYER::GET_PLAYER_INTERACTION_TARGET_ENTITY(player, reinterpret_cast<Any>(&target), FALSE, FALSE) &&
+        exists(target))
+        return target;
+    target = Ped{};
+    if (PLAYER::GET_PLAYER_TARGET_ENTITY(player, reinterpret_cast<Any>(&target)) && exists(target)) return target;
+    target = Ped{};
+    if (PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(player, reinterpret_cast<Any>(&target)) && exists(target))
+        return target;
+    return Ped{};
+}
+
+static bool greetPressed() {
+    // This keyboard layout binds the prompt action the player wants to Space.
+    bool down = (GetAsyncKeyState(VK_SPACE) & 0x8000) != 0;
+    bool hit = down && !g_greetWas[2];
+    g_greetWas[2] = down;
+    g_greetWas[0] = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+    g_greetWas[1] = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
+    return hit;
+}
+
+static bool findSanMember(Ped p, Zone** zone, int* index, bool* high) {
+    for (Zone& z : g_zones) {
+        if (dominant(z) != g_cfg.playerGang) continue;
+        for (int i = 0; i < int(z.peds.size()); ++i) {
+            if (z.peds[i].ped != p) continue;
+            *zone = &z;
+            *index = i;
+            *high = z.peds[i].high;
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool recruitedPed(Ped p) {
+    for (Ped recruit : g_recruits)
+        if (recruit == p) return true;
+    return false;
+}
+
+static void disengage(Ped p, Ped player);
+
+void tickGangLook(Ped player) {
+    g_lookMember = Ped{};
+    Ped target = lookTarget();
+    Zone* zone = nullptr;
+    int index = -1;
+    bool high = false;
+    bool member = target.valid() && findSanMember(target, &zone, &index, &high);
+    bool crew = target.valid() && recruitedPed(target);
+    bool spawnedHigh = target.valid() && debugHighPed(target);
+    bool pressed = greetPressed();
+    if (pressed) g_pressAt = nowMs();
+    // The look target can drop for a frame when the greet button is pressed.
+    // Keep the last San4San prompt long enough to use that press.
+    bool live = member || crew || spawnedHigh;
+    if (live) {
+        g_latchPed = target;
+        g_latchOffer = member && !high;
+        g_latchDismiss = crew && !g_latchOffer;
+        g_latchAt = nowMs();
+    } else if (g_latchPed.valid() &&
+               (nowMs() - g_latchAt <= 700 ||
+                (GetAsyncKeyState(VK_RBUTTON) & 0x8000) ||
+                PAD::IS_CONTROL_PRESSED(0, joaat("INPUT_AIM"))) &&
+               (recruitedPed(g_latchPed) || findSanMember(g_latchPed, &zone, &index, &high))) {
+        target = g_latchPed;
+        member = findSanMember(target, &zone, &index, &high);
+        crew = recruitedPed(target);
+        spawnedHigh = debugHighPed(target);
+        live = member || crew || spawnedHigh;
+    }
+    if (!live) {
+        if (g_pressAt && g_latchAt && nowMs() - g_latchAt <= 1500)
+            logf("look press missed, no San4San target");
+        g_pressAt = 0;
+        clearGangLook();
+        return;
+    }
+    TextLabelSet set = labelSet();
+    if (!set) return;
+    set(kStrangerA, "san4san");
+    set(kStrangerB, "san4san");
+    // Look prompt is the on-foot recruit path.
+    bool offer = member && !high;
+    bool dismiss = crew && !offer;
+    if (offer || dismiss) g_lookMember = target;
+    if (offer) set(kGreetLabel, "RECRUITE");
+    else if (dismiss) set(kGreetLabel, "DISENGAGE");
+    else if (TextLabelClear clear = labelClear()) clear(kGreetLabel);
+    g_lookLabels = true;
+    bool usePress = g_pressAt && nowMs() - g_pressAt <= 700;
+    if (offer && usePress) {
+        g_pressAt = 0;
+        if (int(g_recruits.size()) >= recruitCap()) {
+            showNotification("Crew is full");
+            logf("look recruit blocked, crew is full");
+            return;
+        }
+        if (!findSanMember(target, &zone, &index, &high) || high) {
+            logf("look recruit missed the member");
+            return;
+        }
+        Ped p = zone->peds[index].ped;
+        g_recruits.push_back(p);
+        zone->peds.erase(zone->peds.begin() + index);
+        g_lookMember = Ped{};
+        g_latchPed = Ped{};
+        logf("recruited a %s member from the look prompt", gangLabel(g_cfg.playerGang).c_str());
+        showNotification("San4San member recruited");
+        return;
+    }
+    if (dismiss && usePress) {
+        g_pressAt = 0;
+        if (!recruitedPed(target)) {
+            logf("look disengage missed the recruit");
+            return;
+        }
+        disengage(target, player);
+        g_latchPed = Ped{};
+    }
+}
+
+static void returnToZone(Ped p, Ped player) {
+    Vector3 pc = coords(player);
+    int best = -1;
+    float bestD = 1.0e12f;
+    int here = smallestZone(pc);
+    if (here >= 0 && dominant(g_zones[here]) == g_cfg.playerGang) best = here;
+    else {
+        for (int i = 0; i < int(g_zones.size()); ++i) {
+            if (dominant(g_zones[i]) != g_cfg.playerGang) continue;
+            Vector3 c = zoneCenter(g_zones[i]);
+            float d = dist2(pc.x, pc.y, c.x, c.y);
+            if (d < bestD) {
+                bestD = d;
+                best = i;
+            }
+        }
+    }
+    if (best < 0) return;
+    Zone& z = g_zones[best];
+    for (const auto& member : z.peds)
+        if (member.ped == p) return;
+    z.peds.push_back({p});
+}
+
+static void disengage(Ped p, Ped player) {
+    boostCrewHp(p, player, false);
+    g_rides.erase(pedKey(p));
+    if (g_bikeRider == p) g_bikeRider = Ped{};
+    for (int i = int(g_recruits.size()) - 1; i >= 0; --i)
+        if (g_recruits[i] == p) g_recruits.erase(g_recruits.begin() + i);
+    TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
+    if (PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE)) TASK::TASK_LEAVE_ANY_VEHICLE(p, 0, 0);
+    else TASK::TASK_WANDER_STANDARD(p, 10.f, 10);
+    returnToZone(p, player);
+    g_released = p;
+    g_releaseUntil = nowMs() + 8000;
+    g_holdRecruitUntil = nowMs() + 3000;
+    g_lookMember = Ped{};
+    g_latchPed = Ped{};
+    g_latchDismiss = false;
+    logf("a %s member disengaged", gangLabel(g_cfg.playerGang).c_str());
+    showNotification("San4San member disengaged");
+}
+
 void tickRecruit(Ped player, int current) {
     Vehicle veh = playerVehicle(player);
     bool horn = veh.valid() && pressingHorn(player);
     if (!veh.valid()) g_crewRide = false;
     if (horn) g_crewRide = true;
-    int cap = std::max(recruitCap(), g_crewRide ? VEHICLE::GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(veh) : 0);
-    if (g_crewRide && zoneBikeCount() > 0) cap += 1;
+    int cap = recruitCap();
 
     if (horn) {
         Vector3 pc = coords(player);
@@ -216,13 +425,15 @@ void tickRecruit(Ped player, int current) {
             if (dominant(z) != g_cfg.playerGang) continue;
             for (int i = int(z.peds.size()) - 1; i >= 0 && int(g_recruits.size()) < cap; --i) {
                 Ped p = z.peds[i].ped;
-                if (killed(p) || alreadyRecruited(p)) continue;
+                if (killed(p) || alreadyRecruited(p) || z.peds[i].high) continue;
+                if (p == g_released && nowMs() < g_releaseUntil) continue;
                 Vector3 c = coords(p);
                 if (dist2(c.x, c.y, pc.x, pc.y) > g_bal.hornRange * g_bal.hornRange) continue;
                 int seat = freeSeat(veh);
                 if (seat < 0) {
                     if (zoneBikeCount() > 0 && !g_bikeRider.valid()) {
                         Ped p = z.peds[i].ped;
+                        if (z.peds[i].high) continue;
                         g_recruits.push_back(p);
                         z.peds.erase(z.peds.begin() + i);
                         g_bikeRider = p;
@@ -233,19 +444,8 @@ void tickRecruit(Ped player, int current) {
                 takeMember(z, i, veh, seat);
             }
         }
-    } else if (current >= 0 && playerControls(g_zones[current]) && int(g_recruits.size()) < recruitCap()) {
-        Zone& z = g_zones[current];
-        Vector3 pc = coords(player);
-        for (int i = int(z.peds.size()) - 1; i >= 0 && int(g_recruits.size()) < recruitCap(); --i) {
-            Ped p = z.peds[i].ped;
-            if (killed(p)) continue;
-            Vector3 c = coords(p);
-            if (dist2(c.x, c.y, pc.x, pc.y) > g_bal.recruitRange * g_bal.recruitRange) continue;
-            g_recruits.push_back(p);
-            z.peds.erase(z.peds.begin() + i);
-            logf("recruited a %s member", gangLabel(g_cfg.playerGang).c_str());
-        }
     }
+    // Walking up no longer recruits. Look at a member and use RECRUITE.
 
     for (int i = int(g_recruits.size()) - 1; i >= 0; --i) {
         Ped p = g_recruits[i];
@@ -260,8 +460,13 @@ void tickRecruit(Ped player, int current) {
         }
 
         Ped rival = nearestRival(p);
+        Ped threat = playerThreat(player);
+        bool streetFight = threat.valid() && g_offense == Offense::None && g_defense == Defense::None;
+        if (streetFight) rival = threat;
         bool riding = veh.valid() && g_crewRide;
         bool inCar = riding && inThisVehicle(p, veh);
+        bool waveStarted = g_offense == Offense::Fighting || g_defense == Defense::Fighting;
+        bool mayShoot = inVehicle(p) || waveStarted || streetFight;
         boostCrewHp(p, player, inCar);
         if (riding) {
             if (p == g_bikeRider) continue;
@@ -270,7 +475,7 @@ void tickRecruit(Ped player, int current) {
                 if (rival.valid()) fightGang(p, rival);
                 continue;
             }
-            if (rival.valid()) {
+            if (rival.valid() && mayShoot) {
                 fightGang(p, rival);
                 continue;
             }
@@ -286,7 +491,7 @@ void tickRecruit(Ped player, int current) {
             continue;
         }
 
-        if (rival.valid()) {
+        if (rival.valid() && mayShoot) {
             fightGang(p, rival);
             continue;
         }

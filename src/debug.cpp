@@ -60,7 +60,7 @@ static std::vector<Row> makeRows() {
             rows.push_back(row);
         }
     }
-    addFloat(rows, "Wave gap ms", &g_bal.waveGapMs, 500.f, 1000.f, 30000.f);
+    addFloat(rows, "Wave gap ms", &g_bal.waveGapMs, 500.f, 10000.f, 30000.f);
     addFloat(rows, "Wave near", &g_bal.waveNear, 1.f, 10.f, 120.f);
     addInt(rows, "Wave ignore", &g_bal.waveIgnore, 1.f, 0.f, 1.f);
     addInt(rows, "Defenders", &g_bal.defenders, 1.f, 1.f, 12.f);

@@ -98,7 +98,10 @@ uint32_t defendWeapon(int index) {
 }
 
 // Offense: kill three rival foot soldiers in this enemy turf. The player can
-// be on foot or in a car. Patrol drivers and passengers never count.
+// be on foot or in a car. A gang member's kill also counts when that member
+// is close to the player. Patrol drivers and passengers never count.
+// Recruited members on foot do not shoot rivals until the first wave begins.
+// Recruited members sitting in a car may shoot before that.
 // Keep a rolling interval: a kill exactly five minutes old no longer counts.
 void KillWindow::expire(uint32_t now) {
     times.erase(std::remove_if(times.begin(), times.end(), [now](uint32_t t) {
@@ -129,7 +132,7 @@ const char* densityLabel(int tier) {
 // Failed placements are retried without consuming an enemy slot.
 //
 // 8 + 10 + 12 = 30 attackers. Density scales weapons and accuracy, not headcount.
-// Four-second breaks. Use small groups if the whole wave won't fit off camera.
+// Ten-second breaks. Use small groups if the whole wave won't fit off camera.
 // One distant survivor may be skipped once all reinforcements have arrived.
 // Downed enemies stop counting when their markers disappear. Live enemies
 // stranded for 12 seconds regroup on the street without adding a kill.
@@ -161,9 +164,9 @@ uint32_t waveWeapon(int tier, int wave, int index) {
 // Patrol occupants are never counted toward clearing a wave.
 
 // Crew
-// walk-up recruit: player is in a zone, playerControls, within 8 m, under recruitCap
+// look recruit: look at a San4San member, RECRUITE, under recruitCap
 // horn recruit: player in a vehicle, horn, zone dominant is player gang, within 22 m
-// horn cap = passenger seats, plus 1 if a zone bike exists
+// recruited crew is capped at 3, including horn recruits and the bike rider
 // recruits follow the player and fight rivals within 55 m
 // while player and recruit are both in the player car, recruit health is 5x
 // recruit death: respect -5

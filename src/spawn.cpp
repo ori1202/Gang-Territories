@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ctime>
 #include <random>
 #include <cstring>
+#include <sstream>
 #include <vector>
 
 namespace {
@@ -56,13 +58,57 @@ static void clearZoneCars(Zone& z) {
     z.carFixAt = 0;
 }
 
+static std::vector<Ped> g_debugHigh;
+static std::map<uint64_t, uint64_t> g_highTry;
+
+// sit_ground_smoke_pipe from the 1.0.2.1 scenario table.
+constexpr uint32_t kHighScenario = 0x5ECF315D;
+
+static uint64_t pedKey(Ped p) { return p.a ^ (p.b << 1); }
+
+static bool usingHighScenario(Ped p) {
+    return TASK::PED_HAS_USE_SCENARIO_TASK(p) || PED::IS_PED_USING_SCENARIO_HASH(p, kHighScenario);
+}
+
+static void holdHigh(Ped p) {
+    if (killed(p) || usingHighScenario(p)) return;
+    uint64_t key = pedKey(p);
+    uint64_t now = nowMs();
+    auto it = g_highTry.find(key);
+    if (it != g_highTry.end() && now < it->second) return;
+    g_highTry[key] = now + 400;
+    PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p, TRUE);
+    TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
+    float heading = ENTITY::GET_ENTITY_HEADING(p);
+    TASK::TASK_START_SCENARIO_IN_PLACE_HASH(p, kHighScenario, -1, TRUE, 0, heading, FALSE);
+}
+
+void clearDebugHigh() {
+    for (Ped p : g_debugHigh) {
+        g_highTry.erase(pedKey(p));
+        deletePed(p);
+    }
+    g_debugHigh.clear();
+}
+
+bool debugHighPed(Ped p) {
+    for (Ped high : g_debugHigh)
+        if (high == p) return true;
+    return false;
+}
+
 void clearZonePeds(Zone& z) {
-    for (const auto& member : z.peds) deletePed(member.ped);
+    for (const auto& member : z.peds) {
+        g_highTry.erase(pedKey(member.ped));
+        deletePed(member.ped);
+    }
     z.peds.clear();
     clearZoneCars(z);
     z.spawned = false;
     z.armedTier = -1;
     z.refillAt = 0;
+    z.provoked = false;
+    z.memberWant = 0;
 }
 
 bool groundZ(float x, float y, float fromZ, float* z) {
@@ -271,6 +317,65 @@ static bool approvedSpawnGround(const Zone& z, float x, float y, float* ground) 
     return true;
 }
 
+struct SpawnMark {
+    float x = 0, y = 0;
+    long long at = 0;
+};
+std::vector<SpawnMark> g_spawnMarks;
+bool g_spawnMarksLoaded = false;
+
+static void loadSpawnMarks() {
+    if (g_spawnMarksLoaded) return;
+    g_spawnMarksLoaded = true;
+    std::istringstream in(readFile(g_dir + L"\\GangTerritories\\car_spawns.txt"));
+    SpawnMark mark;
+    while (in >> mark.x >> mark.y >> mark.at) g_spawnMarks.push_back(mark);
+}
+
+static void saveSpawnMarks() {
+    std::ostringstream out;
+    long long now = static_cast<long long>(std::time(nullptr));
+    for (const SpawnMark& mark : g_spawnMarks) {
+        if (now - mark.at > 6 * 3600) continue;
+        out << mark.x << ' ' << mark.y << ' ' << mark.at << '\n';
+    }
+    writeFile(g_dir + L"\\GangTerritories\\car_spawns.txt", out.str());
+}
+
+static bool liveGangCarNear(float x, float y) {
+    for (const Zone& z : g_zones) {
+        for (Vehicle car : z.cars) {
+            if (!exists(car)) continue;
+            Vector3 c = coords(car);
+            if (dist2(c.x, c.y, x, y) <= 7.f * 7.f) return true;
+        }
+        if (exists(z.bike)) {
+            Vector3 c = coords(z.bike);
+            if (dist2(c.x, c.y, x, y) <= 7.f * 7.f) return true;
+        }
+    }
+    return false;
+}
+
+static bool spawnBlocked(float x, float y) {
+    loadSpawnMarks();
+    long long now = static_cast<long long>(std::time(nullptr));
+    for (const SpawnMark& mark : g_spawnMarks) {
+        if (now - mark.at > 6 * 3600) continue;
+        if (dist2(x, y, mark.x, mark.y) > 7.f * 7.f) continue;
+        // A mark only blocks while a gang car is still sitting on that spawn.
+        // Otherwise a zone can put its own cars back after they despawn.
+        if (liveGangCarNear(mark.x, mark.y)) return true;
+    }
+    return false;
+}
+
+static void rememberSpawn(float x, float y) {
+    loadSpawnMarks();
+    g_spawnMarks.push_back({x, y, static_cast<long long>(std::time(nullptr))});
+    saveSpawnMarks();
+}
+
 static bool nearOtherCar(const Zone& z, float x, float y, Vehicle skip) {
     if (nearEventCar(x, y)) return true;
     for (Vehicle car : z.cars) {
@@ -318,6 +423,7 @@ static bool acceptRoadSpot(const Zone& z, const Vector3& road, float heading, Ve
     if (!approvedSpawnGround(z, road.x, road.y, &gz)) return false;
     if (std::fabs(gz - road.z) > 3.5f) return false;
     if (nearOtherCar(z, road.x, road.y, skip)) return false;
+    if (spawnBlocked(road.x, road.y)) return false;
     *pos = vec(road.x, road.y, gz + 0.5f);
     *face = heading;
     return true;
@@ -438,6 +544,7 @@ static bool moveCar(Vehicle car, const Vector3& pos, float heading) {
     ENTITY::SET_ENTITY_COORDS(car, pos, FALSE, FALSE, FALSE, TRUE, 0.f);
     ENTITY::SET_ENTITY_HEADING(car, heading);
     VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(car, TRUE, 0, FALSE);
+    if (carOnGround(car)) rememberSpawn(pos.x, pos.y);
     return carOnGround(car);
 }
 
@@ -460,8 +567,12 @@ bool placeCar(Zone& z, int index, const char* model, Vehicle* out, const std::st
     if (!approved) return false;
     STREAMING::REQUEST_COLLISION_AT_COORD(pos);
     if (!ENTITY::HAS_COLLISION_LOADED_AROUND_POSITION(pos)) {
-        logf("%s road collision is not loaded yet", z.id.c_str());
-        return false;
+        Vector3 player = coords(me());
+        // Collision is already streamed around the player. A far road spot can wait.
+        if (dist2(pos.x, pos.y, player.x, player.y) > 80.f * 80.f) {
+            logf("%s road collision is not loaded yet", z.id.c_str());
+            return false;
+        }
     }
     Vehicle car;
     uint64_t key = modelKey(model);
@@ -475,6 +586,7 @@ bool placeCar(Zone& z, int index, const char* model, Vehicle* out, const std::st
     paintGangCar(car, z, owner);
     registerGangCar(car, owner, std::strcmp(model, "sanchez") == 0);
     *out = car;
+    rememberSpawn(pos.x, pos.y);
     if (carOnGround(car)) logf("%s car placed on road node", z.id.c_str());
     else logf("%s car is not on ground yet", z.id.c_str());
     return true;
@@ -547,6 +659,7 @@ static void fixZoneCars(Zone& z) {
         float heading = 0.f;
         if (findCarSpot(z, i, &pos, &heading) || randomRoadArea(z, &pos, &heading)) {
             if (moveCar(z.cars[i], pos, heading)) {
+                rememberSpawn(pos.x, pos.y);
                 logf("%s moved a gang car onto the road", z.id.c_str());
                 continue;
             }
@@ -586,8 +699,14 @@ static void fixZoneCars(Zone& z) {
 
 void spawnAmbient(Zone& z, const Vector3& player) {
     if (strengthSum(z) < g_bal.gangAreaMin) return;
-    if (z.spawned && (!z.refillAt || nowMs() < z.refillAt || z.pulse)) return;
-    z.refillAt = 0;
+    for (auto it = z.peds.begin(); it != z.peds.end();) {
+        if (!killed(it->ped)) {
+            ++it;
+            continue;
+        }
+        it = z.peds.erase(it);
+        if (!z.refillAt) z.refillAt = nowMs() + 15000;
+    }
     std::string owner = leadingGang(z);
     auto it = g_gangs.find(owner);
     if (it == g_gangs.end()) return;
@@ -595,7 +714,14 @@ void spawnAmbient(Zone& z, const Vector3& player) {
     bool hostile = owner != g_cfg.playerGang;
     z.heldBy = owner;
     int tier = respectTier();
-    int want = hostile ? std::max(gt::requiredKills, z.defenders) : z.defenders;
+    if (z.memberWant < 8 || z.memberWant > 12)
+        z.memberWant = std::uniform_int_distribution<int>(8, 12)(g_rng);
+    int want = z.memberWant;
+    // A rival takeover keeps the members already on the street. Dead members stay gone until it ends.
+    if (z.pulse || (g_defense != Defense::None && g_fight >= 0 && &g_zones[g_fight] == &z)) return;
+    if (z.spawned && int(z.peds.size()) >= want) return;
+    if (z.refillAt && nowMs() < z.refillAt) return;
+    z.refillAt = 0;
     for (int i = int(z.peds.size()); i < want; ++i) {
         Vector3 pos;
         if (!ambientSpot(z, player, i, pos)) {
@@ -611,10 +737,29 @@ void spawnAmbient(Zone& z, const Vector3& player) {
         }
         ENTITY::SET_ENTITY_ALPHA(ped, 255, FALSE);
         arm(ped, respectWeapon(i), 40 + tier * 8);
-        enroll(ped, gang.group, !hostile);
+        if (hostile && !z.provoked && g_fight < 0) {
+            holdPeace(ped, gang.group);
+            TASK::TASK_WANDER_STANDARD(ped, 10.f, 10);
+        } else {
+            enroll(ped, gang.group, !hostile);
+        }
         if (!hostile) TASK::TASK_WANDER_IN_AREA(ped, pos, 28.f, 2.f, 4.f, FALSE);
         z.peds.push_back({ped});
         logf("ambient ready in %s", z.id.c_str());
+    }
+    if (!hostile && !z.peds.empty()) {
+        static int crackLeft = -1;
+        if (crackLeft < 0) crackLeft = std::uniform_int_distribution<int>(1, 3)(g_rng);
+        bool alreadyHigh = false;
+        for (const auto& member : z.peds)
+            if (member.high) alreadyHigh = true;
+        if (crackLeft > 0 && !alreadyHigh) {
+            TurfMember& member = z.peds[size_t(std::uniform_int_distribution<int>(0, int(z.peds.size()) - 1)(g_rng))];
+            member.high = true;
+            --crackLeft;
+            holdHigh(member.ped);
+            logf("a %s member is high and cannot be recruited", gangLabel(g_cfg.playerGang).c_str());
+        }
     }
     if (!z.spawned) spawnZoneCars(z);
     z.armedTier = tier;
@@ -645,6 +790,50 @@ void tickPop(const Vector3& pos) {
         }
         if (d2 <= g_cfg.spawnRange * g_cfg.spawnRange) spawnAmbient(z, pos);
         else if (z.spawned && d2 > g_cfg.despawnRange * g_cfg.despawnRange) clearZonePeds(z);
-        if (z.spawned) fixZoneCars(z);
+        if (z.spawned) {
+            fixZoneCars(z);
+            for (const auto& member : z.peds)
+                if (member.high) holdHigh(member.ped);
+        }
+    }
+    for (auto it = g_debugHigh.begin(); it != g_debugHigh.end();) {
+        if (killed(*it)) {
+            g_highTry.erase(pedKey(*it));
+            it = g_debugHigh.erase(it);
+            continue;
+        }
+        holdHigh(*it);
+        ++it;
     }
 }
+
+#ifdef GT_DEV
+void spawnCrackNear() {
+    Ped player = me();
+    if (!player.valid()) return;
+    auto gang = g_gangs.find(g_cfg.playerGang);
+    if (gang == g_gangs.end() || gang->second.models.empty()) {
+        showNotification("No gang model to spawn");
+        return;
+    }
+    Vector3 pos = coords(player);
+    float heading = ENTITY::GET_ENTITY_HEADING(player);
+    Vector3 spot = vec(pos.x - std::sin(heading) * 3.5f, pos.y + std::cos(heading) * 3.5f, pos.z);
+    Ped ped;
+    uint64_t model = gang->second.models[0];
+    if (!spawnStreetPed(model, gang->second.fallback, spot, &ped)) {
+        spot = vec(pos.x + 2.5f, pos.y + 2.5f, pos.z);
+        if (!spawnStreetPed(model, gang->second.fallback, spot, &ped)) {
+            logf("crack head spawn failed");
+            showNotification("Could not spawn a crack head here");
+            return;
+        }
+    }
+    ENTITY::SET_ENTITY_ALPHA(ped, 255, FALSE);
+    enroll(ped, gang->second.group, true);
+    holdHigh(ped);
+    g_debugHigh.push_back(ped);
+    logf("spawned a crack head near the player");
+    showNotification("Crack head spawned nearby");
+}
+#endif

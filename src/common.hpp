@@ -63,7 +63,9 @@ struct Gang {
     uint32_t badge = 0xA9B0BA;
     int color[3] = {255, 255, 255};
     std::vector<uint64_t> models;
+    std::vector<std::string> modelNames;
     uint64_t fallback = 0;
+    std::string fallbackName;
     std::vector<uint32_t> weapons;
 };
 
@@ -264,6 +266,7 @@ Vector3 zoneCenter(const Zone& z);
 float zoneRadius(const Zone& z);
 
 void removeBlip(int& blip);
+bool blipHere(int blip);
 void logColor(const Zone& z);
 void showZone(Zone& z);
 void refreshMaps();
@@ -298,6 +301,20 @@ void tickHouseCrack();
 void clearHouseCrack();
 #ifdef GT_DEV
 void spawnCrackNear();
+void togglePedGrid();
+void tickPedGrid();
+void clearPedGrid();
+bool pedGridOn();
+void toggleMarkProbe();
+void tickMarkProbe();
+void clearMarkProbe();
+bool markProbeOn();
+void setMarkProbeMode(int mode);
+void toggleZoneProbe();
+void tickZoneProbe();
+void clearZoneProbe();
+bool zoneProbeOn();
+void setZoneProbeMode(int mode);
 #endif
 void spawnWave(bool defend, const Vector3& pos, bool allowVisible);
 bool waveDone(Ped player, const Vector3& pos, int allowedStrays, float dtMs);

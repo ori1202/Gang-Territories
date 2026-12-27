@@ -13,6 +13,14 @@ void removeBlip(int& blip) {
     blip = 0;
 }
 
+// DOES_BLIP_EXIST goes false for a moment while the blip is still on the map.
+// A missing blip reports position 0, 0, 0.
+bool blipHere(int blip) {
+    if (!blip) return false;
+    Vector3 at = HUD::GET_BLIP_COORDS(blip);
+    return at.x != 0.f || at.y != 0.f || at.z != 0.f;
+}
+
 void logColor(const Zone& z) {
     int sum = strengthSum(z);
     int r = 255, g = 0, b = 0, a = 160, mode = 2;
@@ -202,7 +210,7 @@ void showZone(Zone& z) {
     std::string owner = dominant(z);
     const int layers = z.pulse || owner.empty() ? 1 : zoneDensity(z) + 1;
     std::string key = owner + (z.pulse ? ":war" : ":hold") + std::to_string(layers);
-    if (z.shown == key && z.blip && HUD::DOES_BLIP_EXIST(z.blip)) return;
+    if (z.shown == key && blipHere(z.blip)) return;
     clearFill(z);
     removeBlip(z.badge);
     ensureZoneVolume(z);
@@ -283,6 +291,9 @@ void pauseGangs() {
     g_recruits.clear();
     resetCrew();
     clearDebugHigh();
+#ifdef GT_DEV
+    clearPedGrid();
+#endif
     clearGangLook();
     clearHomeCash();
     clearHouseCrack();
@@ -307,7 +318,7 @@ bool worldBusy() {
 bool worldLost() {
     if (!g_ready || g_zones.empty()) return false;
     for (const Zone& z : g_zones) {
-        if (z.blip && HUD::DOES_BLIP_EXIST(z.blip)) return false;
+        if (blipHere(z.blip)) return false;
     }
     return g_zones[0].blip != 0;
 }
@@ -374,7 +385,8 @@ static void markEnemy(Ped p) {
     }
     uint64_t key = pedKey(p);
     int& blip = g_enemyBlips[key];
-    if (blip && HUD::DOES_BLIP_EXIST(blip)) return;
+    if (blipHere(blip)) return;
+    removeBlip(blip);
     blip = addEnemyBlip(p);
 }
 
@@ -437,7 +449,8 @@ void tickRecruitMarks() {
         uint64_t key = pedKey(p);
         live[key] = true;
         int& blip = g_recruitBlips[key];
-        if (blip && HUD::DOES_BLIP_EXIST(blip)) continue;
+        if (blipHere(blip)) continue;
+        removeBlip(blip);
         blip = addRecruitBlip(p);
     }
     for (auto it = g_recruitBlips.begin(); it != g_recruitBlips.end();) {
@@ -466,6 +479,9 @@ void forgetWorld() {
     resetCrew();
     g_volumes.clear();
     clearDebugHigh();
+#ifdef GT_DEV
+    clearPedGrid();
+#endif
     clearGangLook();
     clearHomeCash();
     clearHouseCrack();

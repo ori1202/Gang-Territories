@@ -29,6 +29,10 @@ static void mainFiber() {
         if (!player.valid()) continue;
         Vector3 pos = coords(player);
         if (pos.x == 0 && pos.y == 0 && pos.z == 0) continue;
+#ifdef GT_DEV
+        tickMarkProbe();
+        tickZoneProbe();
+#endif
         if (worldBusy()) continue;
 #ifdef GT_DEV
         tickCheat();
@@ -103,6 +107,7 @@ static void mainFiber() {
 #ifdef GT_DEV
         tickDebug();
         tickGridDebug();
+        tickPedGrid();
 #endif
         tickIncome(dt);
         tickHomeCash(player);

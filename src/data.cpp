@@ -70,9 +70,13 @@ bool loadData() {
             for (int i = 0; i < 3 && i < int(color->a.size()); ++i) g.color[i] = int(color->a[i].n);
         }
         if (const Json* models = node.get("models")) {
-            for (const Json& m : models->a) g.models.push_back(modelKey(m.s));
+            for (const Json& m : models->a) {
+                g.models.push_back(modelKey(m.s));
+                g.modelNames.push_back(m.s);
+            }
         }
-        g.fallback = modelKey(node.str("fallback"));
+        g.fallbackName = node.str("fallback");
+        g.fallback = modelKey(g.fallbackName);
         if (const Json* weapons = node.get("weapons")) {
             for (const Json& w : weapons->a) {
                 uint32_t hash = weaponHash(w.s);

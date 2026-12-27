@@ -53,6 +53,8 @@ uint64_t* nativeCall() {
         case 0xA6086093FE83E4CE: result[0] = args[0] == 123; break;
         case 0xBC7CEFEA7DA35C12: result[0] = occupied || (alternatingObstacles && ++checks % 2); break;
         case 0x37B27ED0E86B4B03: break;
+        case 0xB050D415E44AFE9D: result[0] = 255; break;
+        case 0xE2618458F20896D4: break;
         case 0x6188D2D66A786EC4: positions[args[0]].z += snapHeight; break;
         default: assert(false);
     }

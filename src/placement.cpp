@@ -59,6 +59,7 @@ bool spawnStreetPed(uint64_t model, uint64_t fallback, Vector3 spot, Ped* out) {
         return false;
     }
     ENTITY::SET_ENTITY_VISIBLE(ped, TRUE);
+    ENTITY::SET_ENTITY_ALPHA(ped, 255, FALSE);
     *out = ped;
     return true;
 }

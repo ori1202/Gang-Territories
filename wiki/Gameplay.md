@@ -16,7 +16,7 @@ Police stay out of a gang fight. Loading a saved game puts the zones, badges, an
 
 ## What you can do
 
-- See each Key Lento zone on the map as a polygon. Jason's House keeps the San4San S4 badge.
+- See each Key Lento zone on the map as a polygon. Jason's House keeps the San4San S4 badge. Buying something leaves those zones and the NPC marks on the map.
 - Look at a San4San member and press Space on RECRUITE.
 - Horn a vehicle near San4San members to fill the car with crew.
 - Take crew onto rival turf and fight the gang that holds it.

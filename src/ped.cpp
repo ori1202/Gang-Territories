@@ -160,7 +160,7 @@ void attack(Ped p, Ped player, uint32_t group) {
 }
 
 void fightGang(Ped p, Ped target) {
-    if (killed(p) || killed(target)) return;
+    if (killed(p) || killed(target) || playerGangPed(target)) return;
     uint32_t gun = respectWeapon(int(p.a & 1));
     giveWeapon(p, gun);
     WEAPON::SET_CURRENT_PED_WEAPON(p, gun, TRUE, 0, FALSE, FALSE, 0);
@@ -319,6 +319,11 @@ void tickCombat(Ped player, int current) {
     for (auto& member : g_wave) {
         Ped p = member.ped;
         if (killed(p)) continue;
+        if (!ENTITY::IS_ENTITY_VISIBLE(p) || ENTITY::GET_ENTITY_ALPHA(p) < 255) {
+            logf("wave ped hidden alpha=%d, forcing it visible", ENTITY::GET_ENTITY_ALPHA(p));
+            ENTITY::SET_ENTITY_VISIBLE(p, TRUE);
+            ENTITY::SET_ENTITY_ALPHA(p, 255, FALSE);
+        }
         if (member.weapon && nowMs() >= member.rearmAt) {
             holdWeapon(p, member.weapon);
             member.rearmAt = nowMs() + 750;

@@ -2,6 +2,12 @@
 
 Gang Territories is still a beta. Each release is a GitHub prerelease.
 
+## v0.6.1 — 2026-12-28
+
+- Buying something no longer clears the territory map or the NPC marks. A zone or mark is drawn again only after its map position is gone.
+- Wave fighters and patrol members stay visible. A fighter no longer turns transparent while the gun still shows and shoots.
+- A San4San bike rider no longer shoots the player.
+
 ## v0.6.0 — 2026-12-27
 
 - The left turf panel is gone. Wars, waves, captures, attacks, and successful defenses now use subtitles.

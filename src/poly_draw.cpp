@@ -429,10 +429,10 @@ void tickPolyName() {
 }
 
 void tickPolyDraw() {
-    if (g_police && (g_policeBlips.empty() || !HUD::DOES_BLIP_EXIST(g_policeBlips.front()))) showPolice();
+    if (g_police && (g_policeBlips.empty() || !blipHere(g_policeBlips.front()))) showPolice();
     if (g_points.empty()) return;
     keepProps();
-    if (g_fill && !HUD::DOES_BLIP_EXIST(g_fill)) showPreview();
-    else if (!g_marks.empty() && !HUD::DOES_BLIP_EXIST(g_marks.front())) showPreview();
+    if (g_fill && !blipHere(g_fill)) showPreview();
+    else if (!g_marks.empty() && !blipHere(g_marks.front())) showPreview();
     else if (g_marks.empty()) showPreview();
 }

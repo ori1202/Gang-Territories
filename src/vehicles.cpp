@@ -95,6 +95,8 @@ void tryPatrol() {
         Vector3 spot = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(patrol.car, vec(slot < 0 ? -2.f : 2.f, 0, 0));
         if (!spawnOne(gang.models[(slot + 1) % gang.models.size()], gang.fallback, spot, &ped)) return false;
         enroll(ped, gang.group, false);
+        ENTITY::SET_ENTITY_VISIBLE(ped, TRUE);
+        ENTITY::SET_ENTITY_ALPHA(ped, 255, FALSE);
         PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(ped, TRUE);
         PED::SET_PED_INTO_VEHICLE(ped, patrol.car, slot);
         PED::SET_PED_KEEP_TASK(ped, TRUE);

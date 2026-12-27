@@ -117,6 +117,11 @@ static void tickBikeFollow(Ped player, Vehicle car) {
         }
         return;
     }
+    if (PED::IS_PED_IN_COMBAT(rider, player)) {
+        TASK::CLEAR_PED_TASKS(rider, TRUE, FALSE);
+        g_followAt = 0;
+        logf("bike rider stopped fighting the player");
+    }
     if (nowMs() < g_followAt) return;
     g_followAt = nowMs() + 2000;
     TASK::TASK_VEHICLE_FOLLOW(rider, bike, car, 28.f, Hash(786468 | 512), 8, FALSE);
@@ -471,7 +476,15 @@ void tickRecruit(Ped player, int current) {
         bool mayShoot = inVehicle(p) || waveStarted || streetFight;
         boostCrewHp(p, player, inCar);
         if (riding) {
-            if (p == g_bikeRider) continue;
+            if (p == g_bikeRider) {
+                // The rider is left out of the car fight, so a shot at the player has to be cleared here.
+                if (PED::IS_PED_IN_COMBAT(p, player)) {
+                    TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
+                    g_followAt = 0;
+                    logf("bike rider stopped fighting the player");
+                }
+                continue;
+            }
             if (inVehicle(p)) {
                 g_rides[pedKey(p)].ordered = true;
                 if (rival.valid()) fightGang(p, rival);

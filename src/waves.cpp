@@ -63,6 +63,8 @@ void spawnWave(bool defend, const Vector3& pos, bool allowVisible) {
         if (!spawnStreetPed(model, gang.fallback, spot, &ped)) continue;
         auto gun = defend ? gt::defendWeapon(spawned) : gt::waveWeapon(g_ferocity, g_waveNumber, spawned);
         arm(ped, gun, defend ? 48 : 26 + 9 * g_ferocity + 8 * g_waveNumber);
+        ENTITY::SET_ENTITY_VISIBLE(ped, TRUE);
+        ENTITY::SET_ENTITY_ALPHA(ped, 255, FALSE);
         enroll(ped, gang.group, false);
         g_wave.push_back({ped, coords(ped), 0, 0, gun, 0});
         logf("wave weapon %08X", gun);
@@ -85,7 +87,8 @@ static void checkStranded(WaveMember& member, Ped player, Vector3 pos, float dtM
     member.lastPosition = c;
 
     // Being off camera alone says nothing about whether a fighter is stuck.
-    if (!ENTITY::IS_ENTITY_VISIBLE(p)) {
+    // A streamed-in fighter can stay transparent while the gun still shows and shoots.
+    if (!ENTITY::IS_ENTITY_VISIBLE(p) || ENTITY::GET_ENTITY_ALPHA(p) < 255) {
         ENTITY::SET_ENTITY_VISIBLE(p, TRUE);
         ENTITY::SET_ENTITY_ALPHA(p, 255, FALSE);
     }

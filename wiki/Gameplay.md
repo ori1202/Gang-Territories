@@ -71,7 +71,7 @@ During a gang fight the wanted level stays at zero and police ignore the player.
 
 ## Income
 
-Owned zones add cash to the gang balance at Jason's House on a timer while gangs are active. Walk into the cash pile to move that balance into your cash. Cash stops at $20,000, so a pickup takes only what fits. After a pickup, wait 10 minutes before taking more.
+Owned zones add cash to the gang balance at Jason's House on a timer while gangs are active. Walk into the cash bin bag to move that balance into your cash. Cash stops at $20,000, so a pickup takes only what fits. After a pickup, wait 10 minutes before taking more.
 
 ## Saves
 

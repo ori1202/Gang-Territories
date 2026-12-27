@@ -2,6 +2,12 @@
 
 Gang Territories is still a beta. Each release is a GitHub prerelease.
 
+## v0.5.2 — 2026-12-27
+
+- Owned zones add cash to the gang balance at Jason's House. Walk into the cash bin bag to move that balance into your cash.
+- Cash stops at $20,000, so a pickup takes only what fits. After a pickup, wait 10 minutes before taking more.
+- A San4San member sits by the house and smokes.
+
 ## v0.5.1 — 2026-12-27
 
 - Each territory has a light, moderate, or heavy defense level. The map stacks the zone fill once, twice, or three times so heavier turf looks darker.

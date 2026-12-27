@@ -59,6 +59,8 @@ uint64_t* nativeCall() {
     return result;
 }
 void showNotification(const char*) {}
+void queueSubtitle(const char*) {}
+int recruitCap() { return 3; }
 void logf(const char*, ...) {}
 void dropEnemyMark(Ped) {}
 void deletePed(Ped p) { positions.erase(p.a); ++rejected; }

@@ -1,6 +1,7 @@
 #include "common.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <map>
 
@@ -519,25 +520,34 @@ void tickIncome(float dt) {
     }
 }
 
-static Object g_homeProp{};
+// prop_am_com_cash_binbag_01a is 0.29 m wide, 0.26 m tall, and 0.42 m deep.
+static constexpr int kHomePileCount = 7;
+static constexpr float kBagWidth = 0.29f;
+static constexpr float kBagHeight = 0.26f;
+static constexpr float kBagDepth = 0.42f;
+static Object g_homeProps[kHomePileCount]{};
 static uint64_t g_homePropRetry = 0;
 
-static void deleteHomeProp() {
-    if (!g_homeProp.valid() || !ENTITY::DOES_ENTITY_EXIST(g_homeProp)) {
-        g_homeProp = {};
+static void deleteHomeProp(Object& prop) {
+    if (!prop.valid() || !ENTITY::DOES_ENTITY_EXIST(prop)) {
+        prop = {};
         return;
     }
-    ENTITY::SET_ENTITY_AS_MISSION_ENTITY(g_homeProp, TRUE, TRUE);
-    alignas(16) Object ref = g_homeProp;
+    ENTITY::SET_ENTITY_AS_MISSION_ENTITY(prop, TRUE, TRUE);
+    alignas(16) Object ref = prop;
     OBJECT::DELETE_OBJECT(reinterpret_cast<uint64_t>(&ref));
-    if (ENTITY::DOES_ENTITY_EXIST(g_homeProp)) {
-        ref = g_homeProp;
+    if (ENTITY::DOES_ENTITY_EXIST(prop)) {
+        ref = prop;
         ENTITY::DELETE_ENTITY(reinterpret_cast<uint64_t>(&ref));
     }
-    g_homeProp = {};
+    prop = {};
 }
 
-void clearHomeCash() { deleteHomeProp(); }
+static void deleteHomePile() {
+    for (Object& prop : g_homeProps) deleteHomeProp(prop);
+}
+
+void clearHomeCash() { deleteHomePile(); }
 
 static bool homeCashSpot(Vector3& spot) {
     // Stamped at Jason's House. Height matches the earlier cash pile.
@@ -545,27 +555,76 @@ static bool homeCashSpot(Vector3& spot) {
     return true;
 }
 
-static void ensureHomeProp(const Vector3& spot) {
-    if (g_homeProp.valid() && ENTITY::DOES_ENTITY_EXIST(g_homeProp)) return;
-    if (nowMs() < g_homePropRetry) return;
-    g_homePropRetry = nowMs() + 3000;
-    static constexpr const char* props[] = {
-        "prop_am_com_cash_binbag_01a",
+static bool atHomePile(const Vector3& player, const Vector3& spot) {
+    const float dx = player.x - spot.x;
+    const float dy = player.y - spot.y;
+    // Stand at the bags. The same spot on another floor does not count.
+    if (dx * dx + dy * dy > 1.4f * 1.4f) return false;
+    return std::fabs(player.z - spot.z) <= 2.f;
+}
+
+static bool homePropReady(const Object& prop) {
+    return prop.valid() && ENTITY::DOES_ENTITY_EXIST(prop);
+}
+
+static bool homePileReady() {
+    for (const Object& prop : g_homeProps)
+        if (!homePropReady(prop)) return false;
+    return true;
+}
+
+static Vector3 homePileAt(const Vector3& spot, int index) {
+    // Four bags sit edge to edge on the bottom, two sit on the next layer,
+    // and one sits on top. Every bag stays upright.
+    const float x[kHomePileCount] = {
+        -0.5f * kBagWidth, 0.5f * kBagWidth, -0.5f * kBagWidth, 0.5f * kBagWidth,
+        -0.5f * kBagWidth, 0.5f * kBagWidth, 0.f,
     };
-    Vector3 at = spot;
-    at.z += 0.05f;
-    for (const char* name : props) {
+    const float y[kHomePileCount] = {
+        -0.5f * kBagDepth, -0.5f * kBagDepth, 0.5f * kBagDepth, 0.5f * kBagDepth,
+        0.f, 0.f, 0.f,
+    };
+    const float z[kHomePileCount] = {
+        0.f, 0.f, 0.f, 0.f, kBagHeight, kBagHeight, 2.f * kBagHeight,
+    };
+    return vec(spot.x + x[index], spot.y + y[index], spot.z + z[index]);
+}
+
+static void standHomeProp(Object prop, const Vector3& at) {
+    ENTITY::SET_ENTITY_AS_MISSION_ENTITY(prop, TRUE, TRUE);
+    ENTITY::SET_ENTITY_VISIBLE(prop, TRUE);
+    ENTITY::SET_ENTITY_HAS_GRAVITY(prop, FALSE);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(prop, at, FALSE, FALSE, FALSE, 0.f);
+    // Pitch and roll stay 0 so the bag is never upside down.
+    ENTITY::SET_ENTITY_ROTATION(prop, vec(0.f, 0.f, 0.f), 2, TRUE);
+    ENTITY::FREEZE_ENTITY_POSITION(prop, TRUE);
+}
+
+static void ensureHomeProp(const Vector3& spot) {
+    if (homePileReady()) return;
+    if (nowMs() < g_homePropRetry) return;
+    g_homePropRetry = nowMs() + 500;
+    const uint64_t model = modelKey("prop_am_com_cash_binbag_01a");
+    int placed = 0;
+    for (int i = 0; i < kHomePileCount; ++i) {
+        if (homePropReady(g_homeProps[i])) {
+            ++placed;
+            continue;
+        }
+        Vector3 at = homePileAt(spot, i);
+        Vector3 spawnAt = at;
+        spawnAt.z += 0.05f;
         Object prop;
-        if (!spawnObject(modelKey(name), at, &prop) || !prop.valid() || !ENTITY::DOES_ENTITY_EXIST(prop)) continue;
-        ENTITY::SET_ENTITY_AS_MISSION_ENTITY(prop, TRUE, TRUE);
-        ENTITY::SET_ENTITY_VISIBLE(prop, TRUE);
-        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(prop, spot, FALSE, FALSE, FALSE, 0.f);
-        ENTITY::FREEZE_ENTITY_POSITION(prop, TRUE);
-        g_homeProp = prop;
-        logf("home cash pile ready at (%.1f, %.1f, %.1f) with %s", spot.x, spot.y, spot.z, name);
-        return;
+        if (!spawnObject(model, spawnAt, &prop) || !prop.valid() || !ENTITY::DOES_ENTITY_EXIST(prop)) continue;
+        standHomeProp(prop, at);
+        g_homeProps[i] = prop;
+        ++placed;
     }
-    logf("could not spawn the home cash pile");
+    if (placed == kHomePileCount)
+        logf("home cash pile ready at (%.1f, %.1f, %.1f) with %d upright bags", spot.x, spot.y, spot.z,
+             kHomePileCount);
+    else
+        logf("home cash pile has %d of %d bags", placed, kHomePileCount);
 }
 
 static constexpr int kCashLimit = 20000;
@@ -599,13 +658,13 @@ void tickHomeCash(Ped player) {
     Vector3 spot;
     if (!homeCashSpot(spot)) return;
     if (g_homeCash <= 0) {
-        deleteHomeProp();
+        deleteHomePile();
         return;
     }
     Vector3 pc = coords(player);
     if (dist2(pc.x, pc.y, spot.x, spot.y) > 80.f * 80.f) return;
     ensureHomeProp(spot);
-    if (dist2(pc.x, pc.y, spot.x, spot.y) > 2.2f * 2.2f) return;
+    if (!atHomePile(pc, spot)) return;
     static uint64_t noteAt = 0;
     if (nowMs() < g_cashWaitUntil) {
         if (nowMs() >= noteAt) {
@@ -641,7 +700,7 @@ void tickHomeCash(Ped player) {
     g_cash = int(after);
     g_cashWaitUntil = nowMs() + kCashWaitMs;
     g_dirty = true;
-    if (g_homeCash <= 0) deleteHomeProp();
+    if (g_homeCash <= 0) deleteHomePile();
     char note[80];
     if (g_homeCash > 0)
         snprintf(note, sizeof(note), "Collected $%d. $%d left in the gang balance", take, g_homeCash);

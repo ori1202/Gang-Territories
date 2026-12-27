@@ -1,6 +1,7 @@
 #include "common.hpp"
 
 #include <algorithm>
+#include <cstdio>
 
 static bool incapacitated(Ped player) {
     return ENTITY::IS_ENTITY_DEAD(player) || TASK::IS_PED_CUFFED(player) || TASK::IS_PED_BEING_ARRESTED(player);
@@ -23,9 +24,9 @@ void resetWar() {
     for (Zone& z : g_zones) z.kills = {};
 }
 
-static void finish(const char* message) {
+static void finish(const char* message, bool notify = true) {
     logf("%s: %s", g_zones[g_fight].id.c_str(), message);
-    showNotification(message);
+    if (notify) showNotification(message);
     releaseWave();
     clearInvasionCars();
     resetWar();
@@ -113,7 +114,9 @@ void scanKills(Ped player, int current, uint32_t timer) {
             holdPolice(true);
             prepareWave();
             logf("war in %s: %s (%s)", z.id.c_str(), owner.c_str(), gt::densityLabel(g_ferocity));
-            showNotification("Gang war started");
+            char line[160];
+            snprintf(line, sizeof(line), "you have provoked a gang war with %s", gangLabel(owner).c_str());
+            queueSubtitle(line);
             return;
         }
     }
@@ -153,10 +156,24 @@ void tickOffense(Ped player, const Vector3& pos, float dtMs) {
         if (!g_pending && g_waveNumber == 1) tryPatrol();
     }
     if (!waveDone(player, pos, g_bal.waveIgnore, dtMs)) return;
-    if (g_waveNumber < gt::waves) return prepareWave();
+    if (g_waveNumber < gt::waves) {
+        queueSubtitle(g_waveNumber == 1 ? "You survived the first wave!" : "You survived the second wave!");
+        return prepareWave();
+    }
     takeTurf(z, g_cfg.playerGang);
+    const int crewBefore = recruitCap();
+    const int bikesBefore = zoneBikeCount();
     g_respect += float(g_bal.respectWin);
-    finish("Territory is yours");
+    queueSubtitle("This turf is your!");
+    // Respect can rise without a new unlock. Announce only a status the prompt names.
+    if (recruitCap() > crewBefore) {
+        char line[96];
+        snprintf(line, sizeof(line), "Respect - Upgraded. You can now run a %d man gang!", recruitCap());
+        queueSubtitle(line);
+    }
+    if (bikesBefore == 0 && zoneBikeCount() > 0)
+        queueSubtitle("Respect - Upgraded. Your gang now have a bike!");
+    finish("Territory is yours", false);
 }
 
 static void startDefense() {
@@ -181,7 +198,7 @@ static void startDefense() {
     g_pending = std::uniform_int_distribution<int>(gt::minAttackers, gt::maxAttackers)(g_rng);
     g_zones[g_fight].pulse = true;
     logf("%s attacking %s", g_attacker.c_str(), g_zones[g_fight].id.c_str());
-    showNotification("Your turf is under attack");
+    queueSubtitle("Our 'hood is under attack!");
 }
 
 void tickDefense(Ped player, const Vector3& pos, float dtMs) {
@@ -211,5 +228,6 @@ void tickDefense(Ped player, const Vector3& pos, float dtMs) {
     holdPolice(true);
     if (!waveDone(player, pos, 0, dtMs)) return;
     defendSuccess(z);
-    finish("Turf defended");
+    queueSubtitle("That showed them, The area remains yours!");
+    finish("Turf defended", false);
 }

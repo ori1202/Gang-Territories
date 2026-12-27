@@ -238,77 +238,29 @@ void refreshMaps() {
     for (Zone& z : g_zones) showZone(z);
 }
 
-static float textWidth(const std::string& s, float size) { return float(s.size()) * size * 0.28f * (16.f / 9.f) / 1.777f; }
+struct SubtitleLine {
+    std::string text;
+    int ms = 5000;
+};
 
-static void drawPanel(const char* title, const std::string& l1, const std::string& l2, uint32_t accent) {
-    const float x = 0.015f, y = 0.60f;
-    const float w = std::max({0.28f, textWidth(l1, 0.021f) + 0.024f, textWidth(l2, 0.018f) + 0.024f});
-    drawRect(x, y, w, 0.085f, 0x0D0A1AC8);
-    drawRect(x, y, 0.004f, 0.085f, accent);
-    drawText(title, x + 0.011f, y + 0.004f, 0.019f, 0x9B8DB8FF, 0);
-    drawText(l1.c_str(), x + 0.011f, y + 0.029f, 0.021f, 0xF5EFFFFF, 0);
-    drawText(l2.c_str(), x + 0.011f, y + 0.055f, 0.018f, 0xF5EFFFC0, 0);
+static std::vector<SubtitleLine> g_subtitles;
+static uint64_t g_subtitleUntil = 0;
+
+void queueSubtitle(const char* text) {
+    if (!text || !text[0]) return;
+    g_subtitles.push_back({text, 5500});
 }
 
-static float nearestFighter() {
-    Vector3 player = coords(me());
-    float best = 1e12f;
-    for (const auto& member : g_wave) {
-        Vector3 c = coords(member.ped);
-        best = std::min(best, dist2(player.x, player.y, c.x, c.y) + (player.z - c.z) * (player.z - c.z));
-    }
-    return std::sqrt(best);
-}
-
-void drawHud(int here) {
-    char a[160], b[192];
-    if (g_offense != Offense::None && g_fight >= 0) {
-        const Zone& z = g_zones[g_fight];
-        snprintf(a, sizeof(a), "%s vs %s", z.name.c_str(), gangLabel(g_attacker).c_str());
-        if (g_leaveMs > 0)
-            snprintf(b, sizeof(b), "Return in %.0f s or lose the war", std::max(0.f, (g_bal.leaveFailMs - g_leaveMs) / 1000.f));
-        else if (g_offense == Offense::Waiting)
-            snprintf(b, sizeof(b), "%s  |  Wave %d/3 approaching  |  %.0f s", gt::densityLabel(g_ferocity), g_waveNumber,
-                     std::ceil(g_waveWait / 1000.f));
-        else if (g_pending)
-            snprintf(b, sizeof(b), "Wave %d/3  |  %d fighting  |  %d incoming", g_waveNumber, int(g_wave.size()), g_pending);
-        else if (!g_wave.empty() && g_wave.size() <= 3)
-            snprintf(b, sizeof(b), "Wave %d/3  |  %d left  |  Nearest %.0f m", g_waveNumber, int(g_wave.size()), nearestFighter());
-        else snprintf(b, sizeof(b), "%s  |  Wave %d/3  |  %d left", gt::densityLabel(g_ferocity), g_waveNumber, int(g_wave.size()));
-        drawPanel("GANG WAR", a, b, 0xFF4747FF);
-        return;
-    }
-    if (g_defense != Defense::None && g_fight >= 0) {
-        const Zone& z = g_zones[g_fight];
-        snprintf(a, sizeof(a), "%s is attacking %s", gangLabel(g_attacker).c_str(), z.name.c_str());
-        if (g_defense == Defense::Notified)
-            snprintf(b, sizeof(b), "Get there in %.0f s or lose reputation", std::max(0.f, g_fightTimerMs / 1000.f));
-        else if (g_pending)
-            snprintf(b, sizeof(b), "%d fighting  |  %d incoming  |  %.0f s left", int(g_wave.size()), g_pending, g_fightTimerMs / 1000.f);
-        else snprintf(b, sizeof(b), "%d attackers left  |  %.0f s left", int(g_wave.size()), std::max(0.f, g_fightTimerMs / 1000.f));
-        drawPanel("UNDER ATTACK", a, b, 0xFF4747FF);
-        return;
-    }
-    if (here < 0) {
-        int rivals = 0;
-        for (const auto& [id, count] : g_zoneCounts)
-            if (id != g_cfg.playerGang) rivals += count;
-        snprintf(a, sizeof(a), "%s %d   rivals %d", gangLabel(g_cfg.playerGang).c_str(), zonesHeld(g_cfg.playerGang), rivals);
-        snprintf(b, sizeof(b), "%.0f%% held  |  cash %d  |  respect %.0f", g_territoryPct * 100.f, g_cash, g_respect);
-        drawPanel("TERRITORY", a, b, 0x22E5D4FF);
-        return;
-    }
-    const Zone& z = g_zones[here];
-    std::string owner = dominant(z);
-    bool ours = playerControls(z);
-    snprintf(a, sizeof(a), "%s: %s", z.name.c_str(), owner.empty() ? "Contested" : gangLabel(owner).c_str());
-    if (ours) {
-        snprintf(b, sizeof(b), "Yours  |  %s %d  rivals %d", gangLabel(g_cfg.playerGang).c_str(), playerStrength(z), enemyStrength(z));
-    } else if (!owner.empty()) {
-        snprintf(b, sizeof(b), "%s defense  |  Strength %d  |  Foot soldiers killed %d/%d", gt::densityLabel(zoneDensity(z)),
-                 strengthOf(z, owner), int(z.kills.times.size()), gt::requiredKills);
-    } else snprintf(b, sizeof(b), "No controlling gang");
-    drawPanel("TURF", a, b, ours ? 0x22E5D4FF : 0xFF8C42FF);
+void tickSubtitles() {
+    if (nowMs() < g_subtitleUntil || g_subtitles.empty()) return;
+    SubtitleLine line = g_subtitles.front();
+    g_subtitles.erase(g_subtitles.begin());
+    using HudSubtitle = uint32_t (*)(const char*, int);
+    static HudSubtitle show = reinterpret_cast<HudSubtitle>(
+        GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "hudSubtitle"));
+    uint32_t handle = show ? show(line.text.c_str(), line.ms) : 0;
+    if (!handle) showNotification(line.text.c_str());
+    g_subtitleUntil = nowMs() + uint64_t(line.ms);
 }
 
 void drawZones() {

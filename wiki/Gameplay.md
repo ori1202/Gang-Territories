@@ -4,7 +4,7 @@
 
 1. Load story mode as Jason or Lucia. Both start in San4San with 20 respect.
 2. Go to Key Lento. Jason's House is San4San turf. The other drawn Key Lento regions start under rival gangs.
-3. Watch the panel on the left. Outside a zone it shows how much turf San4San holds, cash, and respect. Inside a zone it shows the owner and the strength numbers.
+3. Fight updates appear as subtitles. A war, a cleared wave, a captured zone, and an attack on your turf each get a line.
 4. Look at a San4San member and press Space on RECRUITE. Crew size depends on respect.
 5. In a vehicle, horn near San4San members on owned turf. They get in and stay in the car.
 6. Drive onto rival turf. Rival gang members attack. Horn crew get out and fight them. Before a war, a rival zone has 3 to 6 members walking in groups of 3 or 4, and sometimes 2.
@@ -17,13 +17,12 @@ Police stay out of a gang fight. Loading a saved game puts the zones, badges, an
 ## What you can do
 
 - See each Key Lento zone on the map as a polygon. Jason's House keeps the San4San S4 badge.
-- Check who owns a zone and how strong each gang is.
 - Look at a San4San member and press Space on RECRUITE.
 - Horn a vehicle near San4San members to fill the car with crew.
 - Take crew onto rival turf and fight the gang that holds it.
 - Start a gang war by killing rival members, then take the zone by winning the waves.
 - Defend owned turf when a rival gang attacks it.
-- Earn cash from owned zones, collect it from the bin bag at Jason's House, and earn respect by winning wars.
+- Earn cash from owned zones, stand at the bin-bag pile at Jason's House to collect it, and earn respect by winning wars.
 - See more gang cars at each zone as respect rises.
 - See gangs carry better weapons as respect rises.
 - Keep cash, respect, and zone strength in the mod save.
@@ -57,7 +56,7 @@ Killing a rival gang member lowers that gang's strength by 5. Three kills close 
 
 The first wave carries baseball bats, pistols, and Micro SMGs. Heavy turf may add a few SMGs. From the second wave, light turf brings Micro SMGs, and tougher turf brings SMGs and AK-47s. The third wave is mostly AK-47s, with a few SMGs.
 
-Rival gangs can also attack owned turf. The panel shows the attack and the time left to arrive.
+Rival gangs can also attack owned turf. A subtitle says the hood is under attack. Get there and clear the attackers.
 
 ## Crew
 
@@ -71,7 +70,7 @@ During a gang fight the wanted level stays at zero and police ignore the player.
 
 ## Income
 
-Owned zones add cash to the gang balance at Jason's House on a timer while gangs are active. Walk into the cash bin bag to move that balance into your cash. Cash stops at $20,000, so a pickup takes only what fits. After a pickup, wait 10 minutes before taking more.
+Owned zones add cash to the gang balance at Jason's House on a timer while gangs are active. Stand at the pile of cash bin bags, including its height, to move that balance into your cash. Cash stops at $20,000, so a pickup takes only what fits. After a pickup, wait 10 minutes before taking more.
 
 ## Saves
 

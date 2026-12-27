@@ -99,7 +99,7 @@ static void mainFiber() {
         refreshMaps();
         tickEnemyMarks();
         tickRecruitMarks();
-        drawHud(current);
+        tickSubtitles();
 #ifdef GT_DEV
         tickDebug();
         tickGridDebug();

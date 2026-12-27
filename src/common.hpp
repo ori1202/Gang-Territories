@@ -268,7 +268,8 @@ void logColor(const Zone& z);
 void showZone(Zone& z);
 void refreshMaps();
 void setupMapLooks();
-void drawHud(int here);
+void queueSubtitle(const char* text);
+void tickSubtitles();
 void drawZones();
 
 bool loadData();

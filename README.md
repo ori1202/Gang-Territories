@@ -48,7 +48,7 @@ The plugin writes its log to `plugins/GangTerritories.log` and its save to `plug
 
 1. Load story mode as Jason or Lucia. Both start in San4San.
 2. Go to Key Lento. Jason's House is San4San turf. The other drawn Key Lento regions start under rival gangs.
-3. Watch the panel on the left. It shows the zone, the owner, gang strength, cash, and respect.
+3. Fight updates appear as subtitles. A war, a cleared wave, a captured zone, and an attack on your turf each get a line.
 4. Drive onto owned turf in a vehicle and horn near San4San members. They get in and stay in the car.
 5. Drive onto rival turf. Rival gang members attack. Your crew gets out and fights them.
 6. Kill three rival members who are on foot, within five minutes, while you are in that enemy zone. You can be on foot or in a car. A nearby gang member's kill also counts. Patrol drivers and passengers do not count.
@@ -60,7 +60,6 @@ A gang war does not clear your wanted level, but it stops the wanted level from 
 ## What you can do
 
 - See each Key Lento zone on the map as a polygon. Jason's House keeps the San4San S4 badge.
-- Check who owns a zone and how strong each gang is.
 - Look at a San4San member and press Space on RECRUITE to recruit them, once respect is high enough.
 - Look at a San4San member and the prompt names them san4san. Greet becomes RECRUITE. A recruited member shows DISENGAGE. Space uses that option.
 - Horn a vehicle near San4San members to fill the car with crew. The crew is capped at 3.
@@ -71,7 +70,7 @@ A gang war does not clear your wanted level, but it stops the wanted level from 
 - See light, moderate, and heavy turf as one, two, or three stacked map layers. Wave weapons get stronger in those zones.
 - Press E behind a parked gang car to search the trunk for armor and a gun.
 - Rival gang cars stay locked. Gang cars use the controlling gang's color and refresh each game day.
-- Earn cash from owned zones, collect it from the bin bag at Jason's House, and earn respect by winning wars.
+- Earn cash from owned zones, stand at the bin-bag pile at Jason's House to collect it, and earn respect by winning wars.
 - Keep cash, respect, and zone strength in the mod save.
 
 Gang switching is not in the mod yet.

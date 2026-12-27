@@ -2,6 +2,12 @@
 
 Gang Territories is still a beta. Each release is a GitHub prerelease.
 
+## v0.6.0 — 2026-12-27
+
+- The left turf panel is gone. Wars, waves, captures, attacks, and successful defenses now use subtitles.
+- A respect gain shows an upgrade subtitle only when it unlocks a larger crew or the gang bike.
+- The Jason's House cash pickup is seven upright bin bags piled together. Stand at the pile, including its height, to collect.
+
 ## v0.5.2 — 2026-12-27
 
 - Owned zones add cash to the gang balance at Jason's House. Walk into the cash bin bag to move that balance into your cash.

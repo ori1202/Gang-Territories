@@ -332,6 +332,8 @@ void pauseGangs() {
     resetCrew();
     clearDebugHigh();
     clearGangLook();
+    clearHomeCash();
+    clearHouseCrack();
     for (Zone& z : g_zones) {
         clearZonePeds(z);
         clearFill(z);
@@ -513,6 +515,8 @@ void forgetWorld() {
     g_volumes.clear();
     clearDebugHigh();
     clearGangLook();
+    clearHomeCash();
+    clearHouseCrack();
     for (Zone& z : g_zones) {
         clearZonePeds(z);
         z.bike = Vehicle{};

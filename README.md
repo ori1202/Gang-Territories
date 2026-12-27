@@ -71,7 +71,7 @@ A gang war does not clear your wanted level, but it stops the wanted level from 
 - See light, moderate, and heavy turf as one, two, or three stacked map layers. Wave weapons get stronger in those zones.
 - Press E behind a parked gang car to search the trunk for armor and a gun.
 - Rival gang cars stay locked. Gang cars use the controlling gang's color and refresh each game day.
-- Earn cash from owned zones, and earn respect by winning wars.
+- Earn cash from owned zones, collect it from the bin bag at Jason's House, and earn respect by winning wars.
 - Keep cash, respect, and zone strength in the mod save.
 
 Gang switching is not in the mod yet.

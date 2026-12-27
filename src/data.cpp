@@ -217,6 +217,8 @@ void loadSave() {
     if (text.empty() || !jsonParse(text, save)) return;
     g_respect = std::max(0.f, float(save.num("respect", g_bal.startRespect)));
     g_cash = int(save.num("cash"));
+    g_homeCash = std::max(0, int(save.num("home_cash")));
+    g_cashWaitUntil = nowMs() + uint64_t(std::max(0.0, save.num("cash_wait_ms")));
     g_territoryPct = float(save.num("territory_pct"));
     if (save.get("next_attack_ms")) g_nextAttackMs = float(save.num("next_attack_ms"));
     if (g_nextAttackMs > 0 && g_nextAttackMs < g_cfg.attackMinMs) g_nextAttackMs = rollAttackDelay();
@@ -255,6 +257,8 @@ void loadSave() {
 void saveNow() {
     std::ostringstream ss;
     ss << "{\n  \"respect\": " << g_respect << ",\n  \"cash\": " << g_cash
+       << ",\n  \"home_cash\": " << g_homeCash
+       << ",\n  \"cash_wait_ms\": " << (nowMs() < g_cashWaitUntil ? g_cashWaitUntil - nowMs() : 0)
        << ",\n  \"territory_pct\": " << g_territoryPct << ",\n  \"next_attack_ms\": " << g_nextAttackMs
        << ",\n  \"zones\": [\n";
     for (size_t i = 0; i < g_zones.size(); ++i) {

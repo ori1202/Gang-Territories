@@ -66,6 +66,11 @@ constexpr uint32_t kHighScenario = 0x5ECF315D;
 
 static uint64_t pedKey(Ped p) { return p.a ^ (p.b << 1); }
 
+static Ped g_houseCrack{};
+static uint64_t g_houseCrackRetry = 0;
+static float g_houseCrackHeading = 0;
+static bool g_houseCrackFaced = false;
+
 static bool usingHighScenario(Ped p) {
     return TASK::PED_HAS_USE_SCENARIO_TASK(p) || PED::IS_PED_USING_SCENARIO_HASH(p, kHighScenario);
 }
@@ -80,7 +85,70 @@ static void holdHigh(Ped p) {
     PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p, TRUE);
     TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
     float heading = ENTITY::GET_ENTITY_HEADING(p);
+    if (g_houseCrackFaced && p == g_houseCrack) {
+        heading = g_houseCrackHeading;
+        ENTITY::SET_ENTITY_HEADING(p, heading);
+    }
     TASK::TASK_START_SCENARIO_IN_PLACE_HASH(p, kHighScenario, -1, TRUE, 0, heading, FALSE);
+}
+
+void clearHouseCrack() {
+    if (g_houseCrack.valid()) {
+        g_highTry.erase(pedKey(g_houseCrack));
+        deletePed(g_houseCrack);
+    }
+    g_houseCrack = {};
+    g_houseCrackRetry = 0;
+    g_houseCrackFaced = false;
+}
+
+void tickHouseCrack() {
+    // Stamped at Jason's House: (-2349.5, -5524.5).
+    constexpr float x = -2349.5f, y = -5524.5f;
+    constexpr float kPi = 3.14159265f;
+    if (g_houseCrack.valid() && !killed(g_houseCrack)) {
+        holdHigh(g_houseCrack);
+        return;
+    }
+    if (g_houseCrack.valid()) {
+        g_highTry.erase(pedKey(g_houseCrack));
+        g_houseCrack = {};
+        g_houseCrackFaced = false;
+    }
+    // Same height as the earlier cash pile.
+    Vector3 spot = vec(x, y, 1.9f);
+    STREAMING::REQUEST_COLLISION_AT_COORD(spot);
+    if (nowMs() < g_houseCrackRetry) return;
+    g_houseCrackRetry = nowMs() + 200;
+    auto gang = g_gangs.find(g_cfg.playerGang);
+    if (gang == g_gangs.end() || gang->second.models.empty()) return;
+    Vector3 spawnAt = spot;
+    spawnAt.z = coords(me()).z;
+    Ped ped;
+    // This ped is placed at a stamped height, so skip the street ground check
+    // that waits for collision and rejects a landing away from the player.
+    if (!spawnOne(gang->second.models[0], gang->second.fallback, spawnAt, &ped)) {
+        static uint64_t failLogAt = 0;
+        if (nowMs() >= failLogAt) {
+            failLogAt = nowMs() + 1000;
+            logf("house crack head spawn failed");
+        }
+        return;
+    }
+    ENTITY::SET_ENTITY_AS_MISSION_ENTITY(ped, TRUE, TRUE);
+    ENTITY::SET_ENTITY_VISIBLE(ped, TRUE);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, spot, FALSE, FALSE, FALSE, 0.f);
+    float heading = ENTITY::GET_ENTITY_HEADING(ped) + kPi;
+    if (heading > kPi) heading -= 2.f * kPi;
+    g_houseCrackHeading = heading;
+    g_houseCrackFaced = true;
+    g_houseCrack = ped;
+    ENTITY::SET_ENTITY_HEADING(ped, heading);
+    ENTITY::SET_ENTITY_ALPHA(ped, 255, FALSE);
+    enroll(ped, gang->second.group, true);
+    g_highTry.erase(pedKey(ped));
+    holdHigh(ped);
+    logf("house crack head ready at (%.1f, %.1f, %.1f)", spot.x, spot.y, spot.z);
 }
 
 void clearDebugHigh() {

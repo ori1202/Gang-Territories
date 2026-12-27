@@ -156,6 +156,8 @@ extern float g_nextAttackMs;
 extern float g_fightTimerMs;
 extern float g_respect;
 extern int g_cash;
+extern int g_homeCash;
+extern uint64_t g_cashWaitUntil;
 extern float g_territoryPct;
 extern std::map<std::string, int> g_zoneCounts;
 extern float g_incomeAccum;
@@ -291,6 +293,8 @@ void clearDebugHigh();
 bool debugHighPed(Ped p);
 void spawnAmbient(Zone& z, const Vector3& player);
 void walkZone(Zone& z);
+void tickHouseCrack();
+void clearHouseCrack();
 #ifdef GT_DEV
 void spawnCrackNear();
 #endif
@@ -319,3 +323,5 @@ void tickRecruit(Ped player, int current);
 void tickGangLook(Ped player);
 void clearGangLook();
 void tickIncome(float dt);
+void tickHomeCash(Ped player);
+void clearHomeCash();

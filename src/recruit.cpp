@@ -1,6 +1,7 @@
 #include "common.hpp"
 
 #include <algorithm>
+#include <cstdio>
 #include <map>
 
 int recruitCap() {
@@ -512,8 +513,140 @@ void tickIncome(float dt) {
     g_incomeAccum = 0;
     int add = g_cfg.gangsActive ? g_cfg.incomeBase * zonesHeld(g_cfg.playerGang) : 0;
     if (add > 0) {
-        g_cash += add;
+        g_homeCash += add;
         g_dirty = true;
-        logf("home income +%d cash=%d", add, g_cash);
+        logf("home stash +%d pile=%d", add, g_homeCash);
     }
+}
+
+static Object g_homeProp{};
+static uint64_t g_homePropRetry = 0;
+
+static void deleteHomeProp() {
+    if (!g_homeProp.valid() || !ENTITY::DOES_ENTITY_EXIST(g_homeProp)) {
+        g_homeProp = {};
+        return;
+    }
+    ENTITY::SET_ENTITY_AS_MISSION_ENTITY(g_homeProp, TRUE, TRUE);
+    alignas(16) Object ref = g_homeProp;
+    OBJECT::DELETE_OBJECT(reinterpret_cast<uint64_t>(&ref));
+    if (ENTITY::DOES_ENTITY_EXIST(g_homeProp)) {
+        ref = g_homeProp;
+        ENTITY::DELETE_ENTITY(reinterpret_cast<uint64_t>(&ref));
+    }
+    g_homeProp = {};
+}
+
+void clearHomeCash() { deleteHomeProp(); }
+
+static bool homeCashSpot(Vector3& spot) {
+    // Stamped at Jason's House. Height matches the earlier cash pile.
+    spot = vec(-2347.8f, -5521.8f, 1.9f);
+    return true;
+}
+
+static void ensureHomeProp(const Vector3& spot) {
+    if (g_homeProp.valid() && ENTITY::DOES_ENTITY_EXIST(g_homeProp)) return;
+    if (nowMs() < g_homePropRetry) return;
+    g_homePropRetry = nowMs() + 3000;
+    static constexpr const char* props[] = {
+        "prop_am_com_cash_binbag_01a",
+    };
+    Vector3 at = spot;
+    at.z += 0.05f;
+    for (const char* name : props) {
+        Object prop;
+        if (!spawnObject(modelKey(name), at, &prop) || !prop.valid() || !ENTITY::DOES_ENTITY_EXIST(prop)) continue;
+        ENTITY::SET_ENTITY_AS_MISSION_ENTITY(prop, TRUE, TRUE);
+        ENTITY::SET_ENTITY_VISIBLE(prop, TRUE);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(prop, spot, FALSE, FALSE, FALSE, 0.f);
+        ENTITY::FREEZE_ENTITY_POSITION(prop, TRUE);
+        g_homeProp = prop;
+        logf("home cash pile ready at (%.1f, %.1f, %.1f) with %s", spot.x, spot.y, spot.z, name);
+        return;
+    }
+    logf("could not spawn the home cash pile");
+}
+
+static constexpr int kCashLimit = 20000;
+static constexpr uint64_t kCashWaitMs = 10 * 60 * 1000;
+static constexpr uint32_t kWalletPathset = 0x96F2DE61;
+// VISE::_ADD_CASH, registered by vise_core as this id. Delta 0 reads the wallet.
+static constexpr uint64_t kAddCash = 0x5649534543415331ull;
+
+static bool walletCash(int64_t& cash) {
+    if (!nativeExists(kAddCash)) return false;
+    int64_t value = vh::invoke<int64_t>(kAddCash, kWalletPathset, int64_t(0));
+    if (value < 0) return false;
+    cash = value;
+    return true;
+}
+
+static bool addWalletCash(int amount, int64_t before, int64_t& after) {
+    if (amount <= 0) {
+        after = before;
+        return true;
+    }
+    if (!nativeExists(kAddCash)) return false;
+    vh::invoke<int64_t>(kAddCash, kWalletPathset, int64_t(amount));
+    if (!walletCash(after)) return false;
+    return after >= before + amount;
+}
+
+void tickHomeCash(Ped player) {
+    int64_t wallet = 0;
+    if (walletCash(wallet)) g_cash = int(wallet);
+    Vector3 spot;
+    if (!homeCashSpot(spot)) return;
+    if (g_homeCash <= 0) {
+        deleteHomeProp();
+        return;
+    }
+    Vector3 pc = coords(player);
+    if (dist2(pc.x, pc.y, spot.x, spot.y) > 80.f * 80.f) return;
+    ensureHomeProp(spot);
+    if (dist2(pc.x, pc.y, spot.x, spot.y) > 2.2f * 2.2f) return;
+    static uint64_t noteAt = 0;
+    if (nowMs() < g_cashWaitUntil) {
+        if (nowMs() >= noteAt) {
+            noteAt = nowMs() + 4000;
+            int left = int((g_cashWaitUntil - nowMs() + 59999) / 60000);
+            char note[72];
+            snprintf(note, sizeof(note), "Come back in %d min to take more", left);
+            showNotification(note);
+        }
+        return;
+    }
+    if (!walletCash(wallet)) {
+        logf("could not read cash");
+        return;
+    }
+    int room = kCashLimit - int(wallet);
+    if (room <= 0) {
+        if (nowMs() >= noteAt) {
+            noteAt = nowMs() + 4000;
+            showNotification("Cash is full");
+        }
+        return;
+    }
+    int take = std::min(g_homeCash, room);
+    int64_t after = wallet;
+    logf("wallet before pickup %d pile=%d take=%d", int(wallet), g_homeCash, take);
+    if (!addWalletCash(take, wallet, after)) {
+        logf("could not add cash %d wallet=%d", take, int(after));
+        showNotification("Could not add cash");
+        return;
+    }
+    g_homeCash -= take;
+    g_cash = int(after);
+    g_cashWaitUntil = nowMs() + kCashWaitMs;
+    g_dirty = true;
+    if (g_homeCash <= 0) deleteHomeProp();
+    char note[80];
+    if (g_homeCash > 0)
+        snprintf(note, sizeof(note), "Collected $%d. $%d left in the gang balance", take, g_homeCash);
+    else
+        snprintf(note, sizeof(note), "Collected $%d", take);
+    showNotification(note);
+    logf("collected home cash %d wallet=%d pile=%d", take, g_cash, g_homeCash);
 }

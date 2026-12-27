@@ -40,6 +40,8 @@ float g_nextAttackMs = 0;
 float g_fightTimerMs = 0;
 float g_respect = 20.f;
 int g_cash = 0;
+int g_homeCash = 0;
+uint64_t g_cashWaitUntil = 0;
 float g_territoryPct = 0;
 std::map<std::string, int> g_zoneCounts;
 float g_incomeAccum = 0;

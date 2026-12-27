@@ -105,6 +105,8 @@ static void mainFiber() {
         tickGridDebug();
 #endif
         tickIncome(dt);
+        tickHomeCash(player);
+        tickHouseCrack();
 
         g_checkAccum += dt;
         if (g_checkAccum >= g_cfg.zoneCheck) {

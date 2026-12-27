@@ -23,7 +23,7 @@ Police stay out of a gang fight. Loading a saved game puts the zones, badges, an
 - Take crew onto rival turf and fight the gang that holds it.
 - Start a gang war by killing rival members, then take the zone by winning the waves.
 - Defend owned turf when a rival gang attacks it.
-- Earn cash from owned zones, and earn respect by winning wars.
+- Earn cash from owned zones, collect it from the bin bag at Jason's House, and earn respect by winning wars.
 - See more gang cars at each zone as respect rises.
 - See gangs carry better weapons as respect rises.
 - Keep cash, respect, and zone strength in the mod save.
@@ -71,8 +71,8 @@ During a gang fight the wanted level stays at zero and police ignore the player.
 
 ## Income
 
-Owned zones pay cash on a timer while gangs are active.
+Owned zones add cash to the gang balance at Jason's House on a timer while gangs are active. Walk into the cash pile to move that balance into your cash. Cash stops at $20,000, so a pickup takes only what fits. After a pickup, wait 10 minutes before taking more.
 
 ## Saves
 
-Cash, respect, and zone strength are written to `plugins/GangTerritories/save.json`. After a game load the mod starts again and redraws the turf.
+Cash, the gang balance, respect, and zone strength are written to `plugins/GangTerritories/save.json`. After a game load the mod starts again and redraws the turf.

@@ -36,4 +36,4 @@ Starting strength sets the defense level. A strength under 30 is light, 30 to 49
 
 ## Save
 
-`save.json` stores cash, respect, and each zone's strength. A save whose zone ids do not match the current zones leaves the new starting owners in place.
+`save.json` stores cash, the gang balance, the wait after a cash pickup, respect, and each zone's strength. A save whose zone ids do not match the current zones leaves the new starting owners in place.

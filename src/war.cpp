@@ -106,12 +106,19 @@ void scanKills(Ped player, int current, uint32_t timer) {
             if (!z.refillAt) z.refillAt = nowMs() + 15000;
             if (!eligible || &z != &g_zones[current] || !z.warEligible || !present ||
                 !onFoot || inVehicle(victim) || !playerKill(player, victim)) continue;
-            if (!z.kills.record(owner, timer)) continue;
+            if (z.kills.times.empty()) z.kills.wantedAtFirst = PLAYER::GET_PLAYER_WANTED_LEVEL(player);
+            const bool cleanProvocation = z.kills.wantedAtFirst <= 0;
+            if (!z.kills.record(owner, timer)) {
+                // Qualifying rival kill (1st/2nd): don't involve police unless player already had wanted level.
+                if (cleanProvocation) PLAYER::CLEAR_PLAYER_WANTED_LEVEL(player);
+                continue;
+            }
             g_fight = current;
             g_attacker = owner;
             g_ferocity = zoneDensity(z);
             z.pulse = true;
             holdPolice(true);
+            if (cleanProvocation) PLAYER::CLEAR_PLAYER_WANTED_LEVEL(player); // 3rd qualifying kill starts the war.
             prepareWave();
             logf("war in %s: %s (%s)", z.id.c_str(), owner.c_str(), gt::densityLabel(g_ferocity));
             char line[160];

@@ -113,8 +113,10 @@ bool KillWindow::record(const std::string& owner, uint32_t now) {
     if (owner != gang) {
         times.clear();
         gang = owner;
+        wantedAtFirst = -1;
     }
     expire(now);
+    if (times.empty() && wantedAtFirst < 0) wantedAtFirst = 0;
     times.push_back(now);
     return times.size() >= requiredKills;
 }

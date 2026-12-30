@@ -23,6 +23,7 @@ constexpr float driveByRange = 35.f;
 struct KillWindow {
     std::string gang;
     std::vector<uint32_t> times;
+    int wantedAtFirst = -1;
     void expire(uint32_t now);
     bool record(const std::string& owner, uint32_t now);
 };

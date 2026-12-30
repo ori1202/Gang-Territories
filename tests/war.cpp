@@ -8,6 +8,7 @@
 
 static Ped player{1, 0};
 static bool arrested, visible, occupied, policeCapped;
+static int wantedLevel = 0;
 static Vehicle playerCar{};
 static Ped driver{};
 static std::set<uint64_t> riding;
@@ -56,6 +57,8 @@ uint64_t* nativeCall() {
         case 0xB050D415E44AFE9D: result[0] = 255; break;
         case 0xE2618458F20896D4: break;
         case 0x6188D2D66A786EC4: positions[args[0]].z += snapHeight; break;
+        case 0x6D738559B1B46693: wantedLevel = 0; break; // CLEAR_PLAYER_WANTED_LEVEL
+        case 0xF6740262543ACD06: result[0] = wantedLevel; break; // GET_PLAYER_WANTED_LEVEL
         default: assert(false);
     }
     return result;

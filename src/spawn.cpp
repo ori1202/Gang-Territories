@@ -707,11 +707,136 @@ static bool moveCar(Vehicle car, const Vector3& pos, float heading) {
     return carOnGround(car);
 }
 
-bool spawnOne(uint64_t model, uint64_t fallback, Vector3 pos, Ped* out) {
-    if (spawnPed(model, pos, 0.f, out) && out->valid()) return true;
-    if (fallback && fallback != model && spawnPed(fallback, pos, 0.f, out) && out->valid()) return true;
-    return false;
+void pinPedOutfit(Ped p, uint64_t model) {
+    if (!p.valid() || !model) return;
+    static std::map<uint64_t, int> kept;
+    int outfit = MISC::_0xC876053467457493(p);
+    auto it = kept.find(model);
+    if (it == kept.end()) {
+        if (outfit) kept[model] = outfit;
+        logf("ped outfit model=%llx outfit=%08X first", (unsigned long long)model, outfit);
+        return;
+    }
+    BOOL ok = PED::_0x047A20AA90AD25A6(p, it->second);
+    logf("ped outfit model=%llx outfit=%08X applied=%d was=%08X", (unsigned long long)model, it->second, ok ? 1 : 0,
+         outfit);
 }
+
+namespace {
+
+constexpr float kSpawnNear = 12.f;
+constexpr uint64_t kSpawnWaitMs = 2000;
+constexpr uint64_t kSpawnWatchMs = 15000;
+
+struct SpawnWatch {
+    uint64_t model;
+    Vector3 at;
+    uint64_t until;
+    std::vector<Entity> before;
+};
+
+std::vector<SpawnWatch> g_spawnWatches;
+
+bool listed(const std::vector<Entity>& entities, Entity e) {
+    return std::find(entities.begin(), entities.end(), e) != entities.end();
+}
+
+Ped newPedNear(uint64_t model, Vector3 pos, const std::vector<Entity>& before) {
+    Ped player = me();
+    for (Entity e : entitiesNear(pos, kSpawnNear, 1)) {
+        Ped p = e;
+        if (!exists(p) || p == player || killed(p) || listed(before, e)) continue;
+        if (vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, p) != model) continue;
+        return p;
+    }
+    return {};
+}
+
+void watchDelayedSpawn(uint64_t model, Vector3 pos, const std::vector<Entity>& before) {
+    for (SpawnWatch& watch : g_spawnWatches) {
+        if (watch.model == model && dist2(watch.at.x, watch.at.y, pos.x, pos.y) < kSpawnNear * kSpawnNear) {
+            watch.until = nowMs() + kSpawnWatchMs;
+            return;
+        }
+    }
+    g_spawnWatches.push_back({model, pos, nowMs() + kSpawnWatchMs, before});
+}
+
+}  // namespace
+
+void tickSpawnCleanup() {
+    const uint64_t now = nowMs();
+    for (auto it = g_spawnWatches.begin(); it != g_spawnWatches.end();) {
+        Ped delayed = newPedNear(it->model, it->at, it->before);
+        if (delayed.valid()) {
+            // The game creates spawned peds hidden. A visible one is a later
+            // successful spawn at the same spot, not an orphan.
+            if (!ENTITY::IS_ENTITY_VISIBLE(delayed)) {
+                logf("removed delayed hidden spawn model=%016llx at=%.1f,%.1f,%.1f",
+                     (unsigned long long)it->model, it->at.x, it->at.y, it->at.z);
+                deletePed(delayed);
+            }
+            it = g_spawnWatches.erase(it);
+        } else if (now >= it->until) {
+            it = g_spawnWatches.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+static bool spawnTracked(uint64_t model, Vector3 pos, Ped* out) {
+#ifdef GT_DEV
+    pedCaseBeforeSpawn(model, pos);
+#endif
+    // VISE's spawnPed polls GET_CLOSEST_PED within 10 m and can return an
+    // earlier same-model ped, leaving the newly created one hidden. Keep only
+    // a ped that was not near the point before the call.
+    std::vector<Entity> before = entitiesNear(pos, kSpawnNear, 1);
+    Ped spawned;
+    bool ok = spawnPed(model, pos, 0.f, &spawned) && spawned.valid();
+    const bool reused = ok && listed(before, spawned);
+    if (reused) ok = false;
+    if (!ok) {
+        // The new ped is created asynchronously, so it can appear a frame or
+        // two after spawnPed has already returned the older ped.
+        const uint64_t deadline = nowMs() + (reused ? kSpawnWaitMs : 0);
+        for (;;) {
+            Ped p = newPedNear(model, pos, before);
+            if (p.valid()) {
+                ENTITY::SET_ENTITY_AS_MISSION_ENTITY(p, TRUE, TRUE);
+                ENTITY::SET_ENTITY_VISIBLE(p, TRUE);
+                spawned = p;
+                ok = true;
+                break;
+            }
+            if (nowMs() >= deadline) break;
+            WAIT(0);
+        }
+        if (!ok) watchDelayedSpawn(model, pos, before);
+    }
+    if (!ok || !spawned.valid()) {
+#ifdef GT_DEV
+        pedCaseSpawnFailed();
+#endif
+        return false;
+    }
+    *out = spawned;
+#ifdef GT_DEV
+    pedCaseSpawned(*out, model);
+#endif
+    pinPedOutfit(*out, model);
+    return true;
+}
+
+bool spawnOne(uint64_t model, uint64_t fallback, Vector3 pos, Ped* out) {
+    if (spawnTracked(model, pos, out)) return true;
+    return fallback && fallback != model && spawnTracked(fallback, pos, out);
+}
+
+#ifdef GT_DEV
+bool houseCrackPed(Ped p) { return p.valid() && p == g_houseCrack; }
+#endif
 
 const char* gangCar(int index) {
     static const char* cars[] = {"emperor", "primo", "buccaneer", "chino", "manana"};

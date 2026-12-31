@@ -93,11 +93,15 @@ static void spawnNext() {
     if (g_next >= g_pedGrid.size()) return;
     GridPed& slot = g_pedGrid[g_next++];
     Ped ped;
+    pedCaseBeforeSpawn(slot.model, slot.at);
     if (!spawnPed(slot.model, slot.at, 0.f, &ped) || !ped.valid()) {
+        pedCaseSpawnFailed();
         slot.failed = true;
         logf("ped grid spawn failed for %s", slot.label.c_str());
         return;
     }
+    pedCaseSpawned(ped, slot.model);
+    pinPedOutfit(ped, slot.model);
     ENTITY::SET_ENTITY_AS_MISSION_ENTITY(ped, TRUE, TRUE);
     ENTITY::SET_ENTITY_VISIBLE(ped, TRUE);
     ENTITY::SET_ENTITY_ALPHA(ped, 255, FALSE);

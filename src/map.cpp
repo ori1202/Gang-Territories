@@ -473,10 +473,11 @@ void forgetWorld() {
     clearInvasionCars();
     clearPatrol();
     forgetVehicles();
-    g_enemyBlips.clear();
+    clearEnemyMarks();
     clearRecruitMarks();
     g_recruits.clear();
     resetCrew();
+    for (int vol : g_volumes) VOLUME::DELETE_VOLUME(vol);
     g_volumes.clear();
     clearDebugHigh();
 #ifdef GT_DEV
@@ -487,6 +488,8 @@ void forgetWorld() {
     clearHouseCrack();
     for (Zone& z : g_zones) {
         clearZonePeds(z);
+        clearFill(z);
+        removeBlip(z.badge);
         z.bike = Vehicle{};
         z.spawned = false;
         z.armedTier = -1;
@@ -494,8 +497,6 @@ void forgetWorld() {
         z.heldBy.clear();
         z.layers.clear();
         z.refillAt = 0;
-        z.blip = 0;
-        z.badge = 0;
         z.volume = 0;
         z.shown.clear();
         z.active = false;

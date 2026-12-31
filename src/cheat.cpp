@@ -106,7 +106,7 @@ static void toggleCheat() {
 static void drawMenu() {
     Ped player = me();
     Vector3 pos = coords(player);
-    const float x = 0.02f, y = 0.40f, w = 0.42f, h = 0.36f;
+    const float x = 0.02f, y = 0.36f, w = 0.46f, h = 0.42f;
     drawRect(x, y, w, h, 0x0D0A1AE0);
     drawRect(x, y, 0.004f, h, 0x42C6FFFF);
     drawText("DEV MENU", x + 0.012f, y + 0.006f, 0.018f, 0x7AD7FFFF, 0);
@@ -124,10 +124,15 @@ static void drawMenu() {
     drawText(zoneProbeOn() ? "O  zone probe  ON" : "O  zone probe  OFF", x + 0.012f, y + 0.190f, 0.014f,
              zoneProbeOn() ? 0x7AD7FFFF : 0xFFFFFFFF, 0);
     drawText("1-9 hold   4 leaves it alone", x + 0.012f, y + 0.210f, 0.013f, 0xF5EFFFC0, 0);
+    drawText(guardCheckOn() ? "C  security guard  ON" : "C  security guard  OFF", x + 0.012f, y + 0.230f, 0.014f,
+             guardCheckOn() ? 0x7AD7FFFF : 0xFFFFFFFF, 0);
+    drawText(nearMarksOn() ? "M  mark 10 m square  ON" : "M  mark 10 m square  OFF", x + 0.012f, y + 0.250f, 0.014f,
+             nearMarksOn() ? 0x7AD7FFFF : 0xFFFFFFFF, 0);
     char line[128];
     snprintf(line, sizeof(line), "Points %d   here %.1f, %.1f", polyPointCount(), pos.x, pos.y);
-    drawText(line, x + 0.012f, y + 0.234f, 0.013f, 0xF5EFFFC0, 0);
-    if (g_on) drawText("WASD look  Space up  Ctrl down", x + 0.012f, y + 0.256f, 0.012f, 0xF5EFFFC0, 0);
+    drawText(line, x + 0.012f, y + 0.274f, 0.013f, 0xF5EFFFC0, 0);
+    if (g_on) drawText("WASD look  Space up  Ctrl down", x + 0.012f, y + 0.296f, 0.012f, 0xF5EFFFC0, 0);
+    drawText(modVersion(), x + 0.012f, y + 0.322f, 0.012f, 0xF5EFFFC0, 0);
 }
 
 void tickCheat() {
@@ -142,6 +147,8 @@ void tickCheat() {
         g_was['N'] = (GetAsyncKeyState('N') & 0x8000) != 0;
         g_was['P'] = (GetAsyncKeyState('P') & 0x8000) != 0;
         g_was['O'] = (GetAsyncKeyState('O') & 0x8000) != 0;
+        g_was['C'] = (GetAsyncKeyState('C') & 0x8000) != 0;
+        g_was['M'] = (GetAsyncKeyState('M') & 0x8000) != 0;
         for (int key = '1'; key <= '9'; ++key) g_was[key] = (GetAsyncKeyState(key) & 0x8000) != 0;
         logf("dev menu %s", g_menu ? "open" : "closed");
     }
@@ -155,6 +162,8 @@ void tickCheat() {
         g_was['N'] = (GetAsyncKeyState('N') & 0x8000) != 0;
         g_was['P'] = (GetAsyncKeyState('P') & 0x8000) != 0;
         g_was['O'] = (GetAsyncKeyState('O') & 0x8000) != 0;
+        g_was['C'] = (GetAsyncKeyState('C') & 0x8000) != 0;
+        g_was['M'] = (GetAsyncKeyState('M') & 0x8000) != 0;
         for (int key = '1'; key <= '9'; ++key) g_was[key] = (GetAsyncKeyState(key) & 0x8000) != 0;
     } else if (g_menu) {
         blockGameKey(VK_F11);
@@ -166,6 +175,8 @@ void tickCheat() {
         blockGameKey('N');
         blockGameKey('P');
         blockGameKey('O');
+        blockGameKey('C');
+        blockGameKey('M');
         if (tapped('R')) polyStamp();
         if (tapped('E')) polyUndo();
         if (tapped('Q')) toggleCheat();
@@ -174,6 +185,8 @@ void tickCheat() {
         if (tapped('N')) spawnCrackNear();
         if (tapped('P')) toggleMarkProbe();
         if (tapped('O')) toggleZoneProbe();
+        if (tapped('C')) toggleGuardCheck();
+        if (tapped('M')) toggleNearMarks();
         drawMenu();
     } else {
         g_was['R'] = (GetAsyncKeyState('R') & 0x8000) != 0;
@@ -184,6 +197,8 @@ void tickCheat() {
         g_was['N'] = (GetAsyncKeyState('N') & 0x8000) != 0;
         g_was['P'] = (GetAsyncKeyState('P') & 0x8000) != 0;
         g_was['O'] = (GetAsyncKeyState('O') & 0x8000) != 0;
+        g_was['C'] = (GetAsyncKeyState('C') & 0x8000) != 0;
+        g_was['M'] = (GetAsyncKeyState('M') & 0x8000) != 0;
     }
     if ((markProbeOn() || zoneProbeOn()) && !polyNaming()) {
         for (int mode = 1; mode <= 9; ++mode) {

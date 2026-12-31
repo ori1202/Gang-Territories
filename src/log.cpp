@@ -88,8 +88,18 @@ std::string readFile(const std::wstring& path) {
 }
 
 bool writeFile(const std::wstring& path, const std::string& text) {
-    std::ofstream out(path.c_str(), std::ios::binary | std::ios::trunc);
-    if (!out) return false;
-    out << text;
+    // Write to a temp file first so a crash or power loss cannot truncate the save.
+    std::wstring tmp = path + L".tmp";
+    {
+        std::ofstream out(tmp.c_str(), std::ios::binary | std::ios::trunc);
+        if (!out) return false;
+        out.write(text.data(), std::streamsize(text.size()));
+        out.flush();
+        if (!out) return false;
+    }
+    if (!MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        DeleteFileW(tmp.c_str());
+        return false;
+    }
     return true;
 }

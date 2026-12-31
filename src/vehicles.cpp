@@ -149,6 +149,10 @@ void tickVehicles(Ped player, const Vector3& pos, float dtMs) {
     showNotification(armed ? "Found armor and a gun" : "Found armor");
 }
 
+#ifdef GT_DEV
+bool patrolPed(Ped p) { return p.valid() && (p == patrol.driver || p == patrol.gunner); }
+#endif
+
 void forgetVehicles() {
     stock.clear();
     invasion.clear();

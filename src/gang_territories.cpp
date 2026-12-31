@@ -29,11 +29,18 @@ static void mainFiber() {
         if (!player.valid()) continue;
         Vector3 pos = coords(player);
         if (pos.x == 0 && pos.y == 0 && pos.z == 0) continue;
+        tickVersionKey();
 #ifdef GT_DEV
         tickMarkProbe();
         tickZoneProbe();
+        tickDevCheck();
 #endif
-        if (worldBusy()) continue;
+        if (worldBusy()) {
+#ifdef GT_DEV
+            tickPedCase(player);
+#endif
+            continue;
+        }
 #ifdef GT_DEV
         tickCheat();
         tickPolyDraw();
@@ -71,6 +78,9 @@ static void mainFiber() {
                 suspended = true;
                 logf("Gang activity suspended");
             }
+#ifdef GT_DEV
+            tickPedCase(player);
+#endif
             continue;
         }
         if (suspended) {
@@ -92,6 +102,7 @@ static void mainFiber() {
 
         int current = smallestZone(pos);
         scanKills(player, current, uint32_t(timer));
+        tickSpawnCleanup();
         if (g_offense != Offense::None) tickOffense(player, pos, dt * 1000.f);
         else tickDefense(player, pos, dt * 1000.f);
         tickPop(pos);
@@ -99,6 +110,12 @@ static void mainFiber() {
         tickGangLook(player);
         tickRecruit(player, current);
         tickCombat(player, current);
+#ifdef GT_DEV
+        tickPedCase(player);
+#else
+        tickPlayerHits(player);
+        tickNpcInspect();
+#endif
         setupMapLooks();
         refreshMaps();
         tickEnemyMarks();
@@ -148,8 +165,12 @@ static void startPlugin() {
     if (g_started || !g_module) return;
     g_started = true;
     CreateDirectoryW((g_dir + L"\\GangTerritories").c_str(), nullptr);
+#ifdef GT_DEV
+    MoveFileExW((g_dir + L"\\GangTerritories.log").c_str(), (g_dir + L"\\GangTerritories.prev.log").c_str(),
+                MOVEFILE_REPLACE_EXISTING);
+#endif
     g_log = _wfopen((g_dir + L"\\GangTerritories.log").c_str(), L"w");
-    logf("Gang Territories C++ loaded");
+    logf("Gang Territories C++ loaded (%s)", modVersion());
     if (loadData()) {
         applyBalance();
         g_respect = g_bal.startRespect;

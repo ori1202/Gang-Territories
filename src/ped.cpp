@@ -26,6 +26,31 @@ float dist2(float ax, float ay, float bx, float by) {
     return dx * dx + dy * dy;
 }
 
+// VISE's worldGetAll is a stub, so ask the game for entities near a point.
+std::vector<Entity> entitiesNear(Vector3 at, float range, int type) {
+    static int set = 0;
+    static uint64_t retryAt = 0;
+    if (!ITEMSET::IS_ITEMSET_VALID(set)) {
+        if (nowMs() < retryAt) return {};
+        set = ITEMSET::CREATE_ITEMSET(TRUE);
+        if (!ITEMSET::IS_ITEMSET_VALID(set)) {
+            retryAt = nowMs() + 5000;
+            logf("itemset unavailable (%d)", set);
+            return {};
+        }
+    }
+    ITEMSET::_CLEAR_ITEMSET(set);
+    ENTITY::_GET_ENTITIES_NEAR_POINT(at, range, set, type);
+    std::vector<Entity> list;
+    int n = ITEMSET::GET_ITEMSET_SIZE(set);
+    for (int i = 0; i < n; ++i) {
+        Entity e = MISC::_GET_ENTITY_FROM_ITEM(ITEMSET::GET_INDEXED_ITEM_IN_ITEMSET(i, set));
+        if (e.valid()) list.push_back(e);
+    }
+    ITEMSET::_CLEAR_ITEMSET(set);
+    return list;
+}
+
 void deleteVehicle(Vehicle v) {
     if (!v.valid() || !ENTITY::DOES_ENTITY_EXIST(v)) return;
     ENTITY::SET_ENTITY_AS_MISSION_ENTITY(v, TRUE, TRUE);
@@ -39,6 +64,9 @@ void deleteVehicle(Vehicle v) {
 
 void deletePed(Ped p) {
     if (!exists(p) || p == me()) return;
+#ifdef GT_DEV
+    pedCaseDeleted(p);
+#endif
     dropEnemyMark(p);
     ENTITY::SET_ENTITY_AS_MISSION_ENTITY(p, TRUE, TRUE);
     alignas(16) Ped ref = p;
@@ -55,6 +83,9 @@ static void setRel(uint32_t group, int rel) {
 }
 
 void enroll(Ped p, uint32_t group, bool friendly) {
+#ifdef GT_DEV
+    pedCaseOrder(p, friendly ? "friendly" : "hostile");
+#endif
     ENTITY::SET_ENTITY_AS_MISSION_ENTITY(p, TRUE, TRUE);
     alignas(16) uint64_t out[2] = {};
     PED::ADD_RELATIONSHIP_GROUP(int(group), reinterpret_cast<uint64_t>(out));
@@ -69,6 +100,9 @@ void enroll(Ped p, uint32_t group, bool friendly) {
 }
 
 void holdPeace(Ped p, uint32_t group) {
+#ifdef GT_DEV
+    pedCaseOrder(p, "peace");
+#endif
     ENTITY::SET_ENTITY_AS_MISSION_ENTITY(p, TRUE, TRUE);
     alignas(16) uint64_t out[2] = {};
     PED::ADD_RELATIONSHIP_GROUP(int(group), reinterpret_cast<uint64_t>(out));
@@ -112,6 +146,9 @@ bool grantGun(Ped p, uint32_t weapon, bool equip) {
         given = nativeExists(giveItem) && vh::invoke<int>(giveItem, p, weapon, 1, equip ? 2 : 0) == 1;
     }
     if (!given) return false;
+#ifdef GT_DEV
+    pedCaseWeapon(p, weapon);
+#endif
     if (equip) {
         // giveWeapon can return before a melee weapon is in the inventory.
         // Keep checking until the ped actually has it, then put it in hand.
@@ -155,6 +192,9 @@ void arm(Ped p, uint32_t weapon, int accuracy) {
 
 void attack(Ped p, Ped player, uint32_t group) {
     enroll(p, group, false);
+#ifdef GT_DEV
+    pedCaseOrder(p, "attack");
+#endif
     TASK::TASK_COMBAT_PED(p, player, COMBAT_FLAGS, COMBAT_THREAT, 6000, 0);
     PED::SET_PED_KEEP_TASK(p, TRUE);
 }
@@ -163,6 +203,9 @@ void fightGang(Ped p, Ped target) {
     if (killed(p) || killed(target) || playerGangPed(target)) return;
     uint32_t gun = respectWeapon(int(p.a & 1));
     giveWeapon(p, gun);
+#ifdef GT_DEV
+    pedCaseWeapon(p, gun);
+#endif
     WEAPON::SET_CURRENT_PED_WEAPON(p, gun, TRUE, 0, FALSE, FALSE, 0);
     PED::SET_PED_COMBAT_ATTRIBUTES(p, 7, TRUE);
     if (!PED::IS_PED_IN_COMBAT(p, target)) {
@@ -239,17 +282,12 @@ bool playerGangPed(Ped p) {
 }
 
 Ped playerThreat(Ped player) {
-    using WorldGetAll = int (*)(int, Entity*, int);
-    static WorldGetAll getAll = reinterpret_cast<WorldGetAll>(
-        GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "worldGetAll"));
-    if (!getAll || !player.valid()) return Ped{};
-    Entity list[128]{};
-    int n = getAll(0, list, 128);
+    if (!player.valid()) return Ped{};
     Ped best{};
     float bestD = 55.f * 55.f;
     Vector3 pc = coords(player);
-    for (int i = 0; i < n; ++i) {
-        Ped p = list[i];
+    for (Entity e : entitiesNear(pc, 55.f, 1)) {
+        Ped p = e;
         if (!exists(p) || killed(p) || playerGangPed(p)) continue;
         Vector3 c = coords(p);
         float d = dist2(c.x, c.y, pc.x, pc.y);
@@ -331,4 +369,125 @@ void tickCombat(Ped player, int current) {
         Ped target = fightTarget(p, player);
         if (!PED::IS_PED_IN_COMBAT(p, target)) attack(p, target, group);
     }
+}
+
+static const char* pedRole(Ped p, std::string& zoneId, std::string& gangId) {
+    zoneId.clear();
+    gangId.clear();
+    for (const auto& member : g_wave) {
+        if (member.ped == p) {
+            gangId = g_attacker;
+            if (g_fight >= 0) zoneId = g_zones[g_fight].id;
+            return "wave";
+        }
+    }
+    for (Ped recruit : g_recruits) {
+        if (recruit == p) {
+            gangId = g_cfg.playerGang;
+            return "recruit";
+        }
+    }
+    for (const Zone& z : g_zones) {
+        for (const auto& member : z.peds) {
+            if (member.ped != p) continue;
+            zoneId = z.id;
+            gangId = dominant(z);
+            return "zone";
+        }
+    }
+    return "other";
+}
+
+static std::string modelName(uint64_t model) {
+    for (const auto& [id, gang] : g_gangs) {
+        for (size_t i = 0; i < gang.models.size(); ++i) {
+            if (gang.models[i] == model || uint32_t(gang.models[i]) == uint32_t(model))
+                return i < gang.modelNames.size() ? gang.modelNames[i] : id;
+        }
+        if (gang.fallback == model || uint32_t(gang.fallback) == uint32_t(model))
+            return gang.fallbackName.empty() ? id + " fallback" : gang.fallbackName;
+    }
+    return {};
+}
+
+static uint32_t pedWeapon(Ped p) {
+    alignas(16) uint32_t weapon = 0;
+    if (WEAPON::GET_CURRENT_PED_WEAPON(p, reinterpret_cast<uint64_t>(&weapon), 0, TRUE) && weapon) return weapon;
+    return WEAPON::GET_BEST_PED_WEAPON(p, FALSE, FALSE);
+}
+
+static void logPed(const char* why, Ped p, Ped player) {
+    Vector3 at = coords(p);
+    Vector3 meAt = coords(player);
+    std::string zoneId, gangId;
+    const char* role = pedRole(p, zoneId, gangId);
+    uint64_t model = ENTITY::GET_ENTITY_MODEL(p);
+    std::string name = modelName(model);
+    float dist = std::sqrt(dist2(at.x, at.y, meAt.x, meAt.y));
+    logf("%s ped=%llx model=%llx %s role=%s gang=%s zone=%s weapon=%08X hp=%d/%d visible=%d alpha=%d combat=%d shooting=%d dead=%d dist=%.1f at %.1f %.1f %.1f rel=%08X",
+         why, (unsigned long long)p.a, (unsigned long long)model, name.empty() ? "-" : name.c_str(), role,
+         gangId.empty() ? "-" : gangId.c_str(), zoneId.empty() ? "-" : zoneId.c_str(), pedWeapon(p),
+         ENTITY::GET_ENTITY_HEALTH(p), ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE),
+         ENTITY::IS_ENTITY_VISIBLE(p) ? 1 : 0, ENTITY::GET_ENTITY_ALPHA(p),
+         PED::IS_PED_IN_COMBAT(p, player) ? 1 : 0, PED::IS_PED_SHOOTING(p) ? 1 : 0,
+         ENTITY::IS_ENTITY_DEAD(p) ? 1 : 0, dist, at.x, at.y, at.z,
+         PED::GET_PED_RELATIONSHIP_GROUP_HASH(p));
+}
+
+void tickPlayerHits(Ped player) {
+    if (!player.valid() || !ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ANY_PED(player)) return;
+    bool found = false;
+    for (Entity e : entitiesNear(coords(player), 100.f, 1)) {
+        Ped p = e;
+        if (!exists(p) || p == player) continue;
+        if (!ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY(player, p, TRUE, TRUE)) continue;
+        logPed("shot by", p, player);
+        found = true;
+    }
+    if (!found) logf("shot by an unknown ped, player hp=%d", ENTITY::GET_ENTITY_HEALTH(player));
+    ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY(player);
+}
+
+static Ped inspectTarget(Ped player) {
+    int playerIndex = PLAYER::GET_PLAYER_INDEX();
+    alignas(16) Entity aimed{};
+    if (PLAYER::IS_PLAYER_FREE_AIMING(playerIndex) &&
+        PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(playerIndex, reinterpret_cast<uint64_t>(&aimed)) &&
+        exists(aimed) && aimed != player)
+        return aimed;
+    alignas(16) Entity target{};
+    if (PLAYER::GET_PLAYER_TARGET_ENTITY(playerIndex, reinterpret_cast<uint64_t>(&target)) && exists(target) &&
+        target != player)
+        return target;
+    Ped best{};
+    float bestD = 6.f * 6.f;
+    Vector3 pc = coords(player);
+    for (Entity e : entitiesNear(pc, 6.f, 1)) {
+        Ped p = e;
+        if (!exists(p) || p == player) continue;
+        Vector3 c = coords(p);
+        float d = dist2(c.x, c.y, pc.x, pc.y);
+        if (d > bestD) continue;
+        best = p;
+        bestD = d;
+    }
+    return best;
+}
+
+void tickNpcInspect() {
+    static bool wasDown = false;
+    bool down = (GetAsyncKeyState('U') & 0x8000) != 0;
+    bool tapped = down && !wasDown;
+    wasDown = down;
+    if (!tapped) return;
+    Ped player = me();
+    if (!player.valid()) return;
+    Ped target = inspectTarget(player);
+    if (!target.valid()) {
+        logf("npc inspect: no ped under the aim or within 6 m");
+        showNotification("No NPC to inspect");
+        return;
+    }
+    logPed("npc inspect", target, player);
+    showNotification("NPC data written to the log");
 }

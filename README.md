@@ -34,7 +34,7 @@ For the balance debug window:
 ./build.sh dev
 ```
 
-That writes `build/GangTerritories.dev.asi`. In game, F3 opens the balance window. Up and Down select a value. F4 lowers it. F5 raises it. F6 opens the grid window for polygon cover values. F8 finds the seed with the fewest boxes, and F9 finds the seed with the most. F11 opens the dev menu. R stamps the player's position, puts a floating prop there, and adds a polygon corner. E undoes the last stamp. Q toggles infinite lives and noclip. F asks for a label name, then saves `GangTerritories/drawn_polygon.json`. T shows the drawn polygons as police event zones, one fill per cover box. N spawns a San4San member high on crack near the player. WASD moves toward the camera look, Space goes up, Ctrl goes down, and Shift flies faster.
+That writes `build/GangTerritories.dev.asi`. In game, F3 opens the balance window. Up and Down select a value. F4 lowers it. F5 raises it. F6 opens the grid window for polygon cover values. F8 finds the seed with the fewest boxes, and F9 finds the seed with the most. F11 shows the loaded version and opens the dev menu. R stamps the player's position, puts a floating prop there, and adds a polygon corner. E undoes the last stamp. Q toggles infinite lives and noclip. F asks for a label name, then saves `GangTerritories/drawn_polygon.json`. T shows the drawn polygons as police event zones, one fill per cover box. N spawns a San4San member high on crack near the player. WASD moves toward the camera look, Space goes up, Ctrl goes down, and Shift flies faster.
 
 ## Install
 
@@ -100,3 +100,9 @@ Longer notes are in the [GitHub wiki](https://github.com/ori1202/Gang-Territorie
 | `third_party/` | ViceHook SDK and VISE headers |
 | `wiki/` | Wiki pages |
 | `CHANGELOG.md` | Release notes |
+| `LICENSE` | MIT license |
+
+## License
+
+Gang Territories is released under the MIT License. See [`LICENSE`](LICENSE).
+Third-party components keep their own licenses under [`third_party/`](third_party/).

@@ -11,6 +11,16 @@ float rollAttackDelay() {
     return std::uniform_real_distribution<float>(g_cfg.attackMinMs, std::max(g_cfg.attackMinMs, g_cfg.attackMaxMs))(g_rng);
 }
 
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Start rival attacks only after the player engages. 2027-01-01.
+void noteEngaged() {
+    if (g_engaged) return;
+    g_engaged = true;
+    if (g_nextAttackMs <= 0) g_nextAttackMs = rollAttackDelay();
+    g_dirty = true;
+    logf("gang territories engaged");
+}
+// LLM PROMPT [end]
+
 void resetWar() {
     holdPolice(false);
     if (g_fight >= 0) g_zones[g_fight].pulse = false;
@@ -22,11 +32,16 @@ void resetWar() {
     g_waveWait = g_leaveMs = g_fightTimerMs = 0;
     g_leaveWarned = false;
     for (Zone& z : g_zones) z.kills = {};
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Return idle rival gangs to peace when a war ends. 2027-01-01.
+    calmIdleRivals();
+    // LLM PROMPT [end]
 }
 
 static void finish(const char* message, bool notify = true) {
     logf("%s: %s", g_zones[g_fight].id.c_str(), message);
-    if (notify) showNotification(message);
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Report a finished war with a subtitle. 2027-01-01.
+    if (notify) queueSubtitle(message);
+    // LLM PROMPT [end]
     releaseWave();
     clearInvasionCars();
     resetWar();
@@ -49,7 +64,9 @@ static void prepareWave() {
     g_offense = Offense::Waiting;
     g_waveWait = std::max(10000.f, g_bal.waveGapMs);
     stalledMs = 0;
-    g_pending = gt::waveSize(++g_waveNumber);
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Queue the wave size for this zone's defense tier. 2027-01-01.
+    g_pending = gt::waveSize(g_ferocity, ++g_waveNumber);
+    // LLM PROMPT [end]
     logf("wave %d queued: %d members", g_waveNumber, g_pending);
 }
 
@@ -112,11 +129,17 @@ void scanKills(Ped player, int current, uint32_t timer) {
             g_ferocity = zoneDensity(z);
             z.pulse = true;
             holdPolice(true);
+            // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Treat starting a gang war as engaging the territory loop. 2027-01-01.
+            noteEngaged();
+            // LLM PROMPT [end]
             prepareWave();
             logf("war in %s: %s (%s)", z.id.c_str(), owner.c_str(), gt::densityLabel(g_ferocity));
             char line[160];
-            snprintf(line, sizeof(line), "you have provoked a gang war with %s", gangLabel(owner).c_str());
+            // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name the gang and zone when a war starts. 2027-01-01.
+            snprintf(line, sizeof(line), "you have provoked a gang war with %s at %s",
+                     gangLabel(owner).c_str(), z.name.empty() ? z.id.c_str() : z.name.c_str());
             queueSubtitle(line);
+            // LLM PROMPT [end]
             return;
         }
     }
@@ -131,7 +154,9 @@ void tickOffense(Ped player, const Vector3& pos, float dtMs) {
         g_leaveMs += dtMs;
         if (!g_leaveWarned && g_leaveMs >= g_bal.leaveWarnMs) {
             g_leaveWarned = true;
-            showNotification("Return to the fight");
+            // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Warn the player with a subtitle to return to the fight. 2027-01-01.
+            queueSubtitle("Return to the fight.");
+            // LLM PROMPT [end]
         }
         if (g_leaveMs >= g_bal.leaveFailMs) finish("Gang war failed");
         return;
@@ -164,7 +189,10 @@ void tickOffense(Ped player, const Vector3& pos, float dtMs) {
     const int crewBefore = recruitCap();
     const int bikesBefore = zoneBikeCount();
     g_respect += float(g_bal.respectWin);
-    queueSubtitle("This turf is your!");
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name the captured zone in the win subtitle. 2027-01-01.
+    std::string won = z.name.empty() ? std::string("This turf is yours.") : z.name + " is yours.";
+    queueSubtitle(won.c_str());
+    // LLM PROMPT [end]
     // Respect can rise without a new unlock. Announce only a status the prompt names.
     if (recruitCap() > crewBefore) {
         char line[96];
@@ -198,13 +226,22 @@ static void startDefense() {
     g_pending = std::uniform_int_distribution<int>(gt::minAttackers, gt::maxAttackers)(g_rng);
     g_zones[g_fight].pulse = true;
     logf("%s attacking %s", g_attacker.c_str(), g_zones[g_fight].id.c_str());
-    queueSubtitle("Our 'hood is under attack!");
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name the gang and zone that started the turf attack. 2027-01-01.
+    std::string place = g_zones[g_fight].name.empty() ? g_zones[g_fight].id : g_zones[g_fight].name;
+    std::string attackLine = gangLabel(g_attacker) + " is attacking our hood at " + place + ".";
+    queueSubtitle(attackLine.c_str());
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Say the defense timer when a turf attack starts. 2027-01-01.
+    queueSubtitle("You have five minutes.");
+    // LLM PROMPT [end]
+    // LLM PROMPT [end]
 }
 
 void tickDefense(Ped player, const Vector3& pos, float dtMs) {
     if (g_offense != Offense::None) return;
     if (g_defense == Defense::None) {
-        if (incapacitated(player)) return;
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Hold rival attacks until the player has engaged. 2027-01-01.
+        if (!g_engaged || incapacitated(player)) return;
+        // LLM PROMPT [end]
         g_nextAttackMs -= dtMs;
         if (g_nextAttackMs <= 0) startDefense();
         return;
@@ -216,6 +253,10 @@ void tickDefense(Ped player, const Vector3& pos, float dtMs) {
     if (down || g_fightTimerMs <= 0) {
         takeTurf(z, g_attacker);
         g_respect = std::max(0.f, g_respect - g_bal.respectLoseDefense);
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name the gang and zone when a defense is lost. 2027-01-01.
+        std::string lost = gangLabel(g_attacker) + " took " + (z.name.empty() ? z.id : z.name) + ".";
+        queueSubtitle(lost.c_str());
+        // LLM PROMPT [end]
         return finish("Turf lost - respect dropped");
     }
     if (g_defense == Defense::Notified && !contains(z, pos)) return;
@@ -228,6 +269,9 @@ void tickDefense(Ped player, const Vector3& pos, float dtMs) {
     holdPolice(true);
     if (!waveDone(player, pos, 0, dtMs)) return;
     defendSuccess(z);
-    queueSubtitle("That showed them, The area remains yours!");
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name the gang driven off a defended zone. 2027-01-01.
+    std::string held = gangLabel(g_attacker) + " are off " + (z.name.empty() ? std::string("our turf") : z.name) + ".";
+    queueSubtitle(held.c_str());
+    // LLM PROMPT [end]
     finish("Turf defended", false);
 }

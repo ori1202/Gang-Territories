@@ -219,6 +219,14 @@ static void noteProvocation(Zone& z, Ped player) {
         if (!exists(member.ped)) continue;
         if (!hurtByPlayer(member.ped, player)) continue;
         z.provoked = true;
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Count a player fight with a rival as engaging the mod. 2027-01-01.
+        noteEngaged();
+        // LLM PROMPT [end]
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name the gang and zone when a rival fight starts. 2027-01-01.
+        std::string place = z.name.empty() ? z.id : z.name;
+        std::string line = gangLabel(dominant(z)) + " is fighting you at " + place + ".";
+        queueSubtitle(line.c_str());
+        // LLM PROMPT [end]
         ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY(member.ped);
         logf("%s provoked by the player", z.id.c_str());
         return;
@@ -265,6 +273,27 @@ Ped playerThreat(Ped player) {
 
 void tickCombat(Ped player, int current) {
     equipReadyGuns();
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Calm a provoked rival zone after the player dies or is arrested. 2027-01-01.
+    if (ENTITY::IS_ENTITY_DEAD(player) || TASK::IS_PED_CUFFED(player) || TASK::IS_PED_BEING_ARRESTED(player)) {
+        if (g_fight < 0) {
+            for (Zone& z : g_zones) {
+                if (!z.provoked) continue;
+                z.provoked = false;
+                std::string owner = dominant(z);
+                auto gang = g_gangs.find(owner);
+                bool hostile = !owner.empty() && owner != g_cfg.playerGang;
+                for (const auto& member : z.peds) {
+                    if (!exists(member.ped) || killed(member.ped)) continue;
+                    TASK::CLEAR_PED_TASKS(member.ped, TRUE, FALSE);
+                    ENTITY::CLEAR_ENTITY_LAST_DAMAGE_ENTITY(member.ped);
+                    if (hostile && gang != g_gangs.end()) holdPeace(member.ped, gang->second.group);
+                }
+                logf("%s calmed after the player went down", z.id.c_str());
+            }
+        }
+        return;
+    }
+    // LLM PROMPT [end]
     Ped threat = playerThreat(player);
     if (threat.valid()) {
         for (Zone& z : g_zones) {

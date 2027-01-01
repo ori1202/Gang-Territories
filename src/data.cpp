@@ -223,8 +223,15 @@ void loadSave() {
     g_cash = int(save.num("cash"));
     g_homeCash = std::max(0, int(save.num("home_cash")));
     g_cashWaitUntil = nowMs() + uint64_t(std::max(0.0, save.num("cash_wait_ms")));
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Restore the remaining stash supply wait. 2027-01-01.
+    g_supplyWaitUntil = nowMs() + uint64_t(std::max(0.0, save.num("supply_wait_ms")));
+    // LLM PROMPT [end]
     g_territoryPct = float(save.num("territory_pct"));
     if (save.get("next_attack_ms")) g_nextAttackMs = float(save.num("next_attack_ms"));
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Restore engagement from the save, and keep old saves engaged. 2027-01-01.
+    // An older save has no engaged flag. Keep rival attacks for that progress.
+    g_engaged = save.get("engaged") ? save.flag("engaged") : true;
+    // LLM PROMPT [end]
     if (g_nextAttackMs > 0 && g_nextAttackMs < g_cfg.attackMinMs) g_nextAttackMs = rollAttackDelay();
     const Json* zones = save.get("zones");
     if (!zones) return;
@@ -263,7 +270,13 @@ void saveNow() {
     ss << "{\n  \"respect\": " << g_respect << ",\n  \"cash\": " << g_cash
        << ",\n  \"home_cash\": " << g_homeCash
        << ",\n  \"cash_wait_ms\": " << (nowMs() < g_cashWaitUntil ? g_cashWaitUntil - nowMs() : 0)
+       // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Save the remaining stash supply wait. 2027-01-01.
+       << ",\n  \"supply_wait_ms\": " << (nowMs() < g_supplyWaitUntil ? g_supplyWaitUntil - nowMs() : 0)
+       // LLM PROMPT [end]
        << ",\n  \"territory_pct\": " << g_territoryPct << ",\n  \"next_attack_ms\": " << g_nextAttackMs
+       // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Save whether the player has engaged gang territories. 2027-01-01.
+       << ",\n  \"engaged\": " << (g_engaged ? "true" : "false")
+       // LLM PROMPT [end]
        << ",\n  \"zones\": [\n";
     for (size_t i = 0; i < g_zones.size(); ++i) {
         const Zone& z = g_zones[i];

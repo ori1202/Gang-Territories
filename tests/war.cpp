@@ -95,6 +95,9 @@ bool spawnOne(uint64_t model, uint64_t, Vector3 p, Ped* out) {
     return true;
 }
 void arm(Ped, uint32_t gun, int) { guns.push_back(gun); }
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Stub the idle-rival peace reset for the host war tests. 2027-01-01.
+void calmIdleRivals() {}
+// LLM PROMPT [end]
 
 static Zone turf(float x, const char* owner, int strength) {
     Zone z;
@@ -142,12 +145,42 @@ int main() {
     assert(gt::waveCleared(1, 0, 0, 1) && !gt::waveCleared(1, 1, 0, 1));
     assert(!gt::waveCleared(2, 0, 0, 2) && !gt::waveCleared(0, 0, 1, 1));
     assert(gt::density(29) == 0 && gt::density(30) == 1 && gt::density(50) == 2);
-    assert(gt::waveSize(1) == 8 && gt::waveSize(2) == 10 && gt::waveSize(3) == 12);
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Check stash price and the respect cost that keeps the current tier. 2027-01-01.
+    assert(gt::stashPrice() == 250);
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Check the patrol supply payout. 2027-01-01.
+    assert(gt::patrolSupply() == 150);
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Check that gangs start on different existing cars. 2027-01-01.
+    assert(gt::gangCarOffset("PTT") != gt::gangCarOffset("SAN4SAN"));
+    assert(gt::gangCarOffset("SAN4SAN") == gt::gangCarOffset("SAN4SAN"));
+    assert(gt::gangCarOffset("NO_SUCH_GANG") == 0);
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Check that organizations do not use the street bike. 2027-01-01.
+    assert(gt::gangUsesBike("street"));
+    assert(!gt::gangUsesBike("organization"));
+    // LLM PROMPT [end]
+    // LLM PROMPT [end]
+    // LLM PROMPT [end]
+    g_respect = 20.f;
+    assert(stashRespectCost() == 0);
+    g_respect = 25.f;
+    assert(stashRespectCost() == 5);
+    g_respect = 40.f;
+    assert(stashRespectCost() == 0);
+    g_respect = 45.f;
+    assert(stashRespectCost() == 5);
+    g_respect = 20.f;
+    // LLM PROMPT [end]
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Check wave sizes for light, moderate, and heavy turf. 2027-01-01.
+    assert(gt::waveSize(0, 1) == 8 && gt::waveSize(0, 2) == 8 && gt::waveSize(0, 3) == 8);
+    assert(gt::waveSize(1, 1) == 8 && gt::waveSize(1, 2) == 10 && gt::waveSize(1, 3) == 10);
+    assert(gt::waveSize(2, 1) == 8 && gt::waveSize(2, 2) == 10 && gt::waveSize(2, 3) == 12);
+    // LLM PROMPT [end]
     const uint32_t bat = weaponHash("BAT"), pistol = weaponHash("PISTOL");
     const uint32_t micro = weaponHash("MICRO_SMG"), smg = weaponHash("SMG"), rifle = weaponHash("AK47");
     for (int d = 0; d < 3; ++d) {
         int bats = 0, pistols = 0, micros = 0, smgs = 0, rifles = 0;
-        for (int i = 0; i < gt::waveSize(1); ++i) {
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Roll first-wave weapons across the tiered wave size. 2027-01-01.
+        for (int i = 0; i < gt::waveSize(d, 1); ++i) {
+        // LLM PROMPT [end]
             uint32_t gun = gt::waveWeapon(d, 1, i);
             bats += gun == bat;
             pistols += gun == pistol;
@@ -155,14 +188,18 @@ int main() {
             smgs += gun == smg;
         }
         assert(bats && pistols && micros);
-        assert(d < 2 ? smgs == 0 : smgs > 0 && smgs < gt::waveSize(1) / 2);
-        for (int i = 0; i < gt::waveSize(2); ++i) {
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Check later-wave weapons against the tiered wave sizes. 2027-01-01.
+        assert(d < 2 ? smgs == 0 : smgs > 0 && smgs < gt::waveSize(d, 1) / 2);
+        for (int i = 0; i < gt::waveSize(d, 2); ++i) {
+        // LLM PROMPT [end]
             uint32_t gun = gt::waveWeapon(d, 2, i);
             if (d == 0) assert(gun == micro);
             else assert(gun == smg || gun == rifle);
         }
         smgs = rifles = 0;
-        for (int i = 0; i < gt::waveSize(3); ++i) {
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Roll last-wave weapons across the tiered wave size. 2027-01-01.
+        for (int i = 0; i < gt::waveSize(d, 3); ++i) {
+        // LLM PROMPT [end]
             uint32_t gun = gt::waveWeapon(d, 3, i);
             smgs += gun == smg;
             rifles += gun == rifle;
@@ -173,6 +210,19 @@ int main() {
     g_rng.seed(3);
     g_gangs["PTT"].models.push_back(1);
     g_gangs["SAN4SAN"].models.push_back(1);
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Check stable gang names and the street weapon mix. 2027-01-01.
+    g_gangs["SAN4SAN"].tag = "S4";
+    g_gangs["PTT"].tag = "PT";
+    g_gangs["SAN4SAN"].weapons = {0xA0F6D6A7, 0x63701876};
+    std::string named = memberLabel("SAN4SAN", 3);
+    assert(named == memberLabel("SAN4SAN", 3));
+    assert(named.find("[S4]") != std::string::npos);
+    assert(memberLabel("PTT", 3).find("[PT]") != std::string::npos);
+    assert(memberLabel("SAN4SAN", 3) != memberLabel("SAN4SAN", 4));
+    g_respect = 20.f;
+    assert(streetWeapon("SAN4SAN", 0) == 0xA0F6D6A7);
+    assert(streetWeapon("SAN4SAN", 1) == respectWeapon(1));
+    // LLM PROMPT [end]
     g_zones = {turf(0, "SAN4SAN", 100), turf(250, "PTT", 10)};
     auto& home = g_zones[0];
     auto& rival = g_zones[1];
@@ -186,8 +236,14 @@ int main() {
     assert(contains(rotated, {0,40}) && !contains(rotated, {40,0}));
     assert(std::fabs(zoneGap(rotated, rival) - 110) < .01f);
     g_respect = 50;
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Check that rival attacks wait until the player engages. 2027-01-01.
+    g_engaged = false;
     g_nextAttackMs = 1;
     tickDefense(player, outside, 1);
+    assert(g_fight == -1); // rival attacks wait until the player engages
+    g_engaged = true;
+    tickDefense(player, outside, 1);
+    // LLM PROMPT [end]
     assert(g_fight == 0 && g_wave.empty() && cars == 0 && home.pulse);
     arrested = true;
     tickDefense(player, inside, 1);

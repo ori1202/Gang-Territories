@@ -13,6 +13,9 @@ struct Stock {
 struct Patrol {
     Vehicle car;
     Ped driver, gunner;
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Keep the patrol gang after the war clears the attacker. 2027-01-01.
+    std::string gang;
+    // LLM PROMPT [end]
     float remaining = gt::patrolMs;
     float shotDelay = 0;
 };
@@ -30,7 +33,36 @@ void lockRivalCar(Vehicle car) {
 void tickPatrol(Ped player, Vector3 pos, float dtMs) {
     if (!patrol.car.valid()) return;
     patrol.remaining -= dtMs;
-    if (patrol.remaining <= 0 || !exists(patrol.car)) return clearPatrol();
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Award patrol supplies when the player stops the patrol. 2027-01-01.
+    bool carGone = !ENTITY::DOES_ENTITY_EXIST(patrol.car);
+    bool crewDead = patrol.driver.valid() && patrol.gunner.valid() && killed(patrol.driver) && killed(patrol.gunner);
+    if (carGone || crewDead) {
+        int add = gt::patrolSupply();
+        g_homeCash += add;
+        g_dirty = true;
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name the gang whose patrol supplies were taken. 2027-01-01.
+        std::string taken = patrol.gang.empty()
+            ? std::string("You took the patrol supplies.")
+            : "You took the " + gangLabel(patrol.gang) + " patrol supplies.";
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name the supply amount added to the gang balance. 2027-01-01.
+        taken += " $" + std::to_string(add) + " went to the gang balance.";
+        // LLM PROMPT [end]
+        queueSubtitle(taken.c_str());
+        // LLM PROMPT [end]
+        logf("patrol supplies +%d pile=%d", add, g_homeCash);
+        return clearPatrol();
+    }
+    // LLM PROMPT [end]
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Say when a patrol leaves without being stopped. 2027-01-01.
+    if (patrol.remaining <= 0) {
+        std::string left = patrol.gang.empty()
+            ? std::string("The patrol left.")
+            : gangLabel(patrol.gang) + " patrol left.";
+        queueSubtitle(left.c_str());
+        return clearPatrol();
+    }
+    // LLM PROMPT [end]
+    if (!exists(patrol.car)) return clearPatrol();
     patrol.shotDelay -= dtMs;
     if (patrol.shotDelay > 0 || killed(patrol.gunner) || !inVehicle(patrol.gunner)) return;
     Vector3 c = coords(patrol.car);
@@ -67,7 +99,7 @@ void spawnInvasionCars() {
     while (invasion.size() < gt::attackCars) {
         int i = int(invasion.size());
         Vehicle car;
-        if (!placeCar(g_zones[g_fight], i, gangCar(i), &car, g_attacker)) break;
+        if (!placeCar(g_zones[g_fight], i, gangCar(g_attacker, i), &car, g_attacker)) break;
         invasion.push_back(car);
     }
 }
@@ -89,7 +121,10 @@ void tryPatrol() {
     Zone& zone = g_zones[g_fight];
     if (patrol.car.valid() || g_ferocity != 2 || zoneRadius(zone) < gt::largeRadius ||
         !std::bernoulli_distribution(0.5)(g_rng)) return;
-    if (!placeCar(zone, 0, gangCar(0), &patrol.car, g_attacker)) return;
+    if (!placeCar(zone, 0, gangCar(g_attacker, 0), &patrol.car, g_attacker)) return;
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Remember which gang owns this patrol. 2027-01-01.
+    patrol.gang = g_attacker;
+    // LLM PROMPT [end]
     const Gang& gang = g_gangs.at(g_attacker);
     auto seat = [&](int slot, Ped& ped) {
         Vector3 spot = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(patrol.car, vec(slot < 0 ? -2.f : 2.f, 0, 0));
@@ -104,8 +139,29 @@ void tryPatrol() {
     };
     if (!seat(-1, patrol.driver) || !seat(0, patrol.gunner)) return clearPatrol();
     arm(patrol.gunner, weaponHash("SMG"), 50);
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Arm the patrol driver with that gang's street weapon mix. 2027-01-01.
+    arm(patrol.driver, streetWeapon(patrol.gang, 1), 40);
+    // LLM PROMPT [end]
     TASK::TASK_VEHICLE_DRIVE_WANDER(patrol.driver, patrol.car, 12.f, 786468, TRUE);
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Announce a patrol after its crew is seated. 2027-01-01.
+    std::string line = gangLabel(g_attacker) + " patrol is moving through " +
+                       (zone.name.empty() ? zone.id : zone.name) + ".";
+    queueSubtitle(line.c_str());
+    logf("%s patrol is moving", g_attacker.c_str());
+    // LLM PROMPT [end]
 }
+
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Identify a looked-at patrol driver or gunner. 2027-01-01.
+bool patrolMember(Ped p) {
+    return p.valid() && (p == patrol.driver || p == patrol.gunner);
+}
+// LLM PROMPT [end]
+
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Return the gang that owns the current patrol. 2027-01-01.
+std::string patrolGang() {
+    return patrol.gang;
+}
+// LLM PROMPT [end]
 
 void tickVehicles(Ped player, const Vector3& pos, float dtMs) {
     tickPatrol(player, pos, dtMs);
@@ -146,7 +202,9 @@ void tickVehicles(Ped player, const Vector3& pos, float dtMs) {
     for (int part = 0; part < 6; ++part)
         vh::invoke<void>(0xD4074D363491668Full, player, 100.f, part, FALSE);
     bool armed = grantGun(player, gt::defendWeapon(std::uniform_int_distribution<int>(0, 3)(g_rng)), false);
-    showNotification(armed ? "Found armor and a gun" : "Found armor");
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Announce a trunk search with a subtitle. 2027-01-01.
+    queueSubtitle(armed ? "Found armor and a gun." : "Found armor.");
+    // LLM PROMPT [end]
 }
 
 void forgetVehicles() {

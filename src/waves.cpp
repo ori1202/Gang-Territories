@@ -71,6 +71,13 @@ void spawnWave(bool defend, const Vector3& pos, bool allowVisible) {
         ++spawned;
         --g_pending;
     }
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name the first fighter of a new wave. 2027-01-01.
+    if (before == 0 && spawned > 0 && !g_wave.empty()) {
+        std::string line = memberLabel(g_attacker, g_wave.front().ped.a ^ (g_wave.front().ped.b << 1));
+        line += defend ? " is leading this attack." : " is leading this wave.";
+        queueSubtitle(line.c_str());
+    }
+    // LLM PROMPT [end]
     logf("%s %s %d: %d spots, %d added, %d total, %d pending", g_attacker.c_str(),
          defend ? "invasion" : "wave", g_waveNumber, int(spots.size()), spawned - before, spawned, g_pending);
 }
@@ -122,7 +129,10 @@ bool waveDone(Ped player, const Vector3& pos, int allowedStrays, float dtMs) {
     for (auto it = g_wave.begin(); it != g_wave.end();) {
         // Use the exact same test as combat targeting and enemy markers.
         if (killed(it->ped)) {
-            dropEnemyMark(it->ped);
+            // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Delete a downed wave member who is still alive. 2027-01-01.
+            if (exists(it->ped) && !ENTITY::IS_ENTITY_DEAD(it->ped)) deletePed(it->ped);
+            else dropEnemyMark(it->ped);
+            // LLM PROMPT [end]
             it = g_wave.erase(it);
             continue;
         }

@@ -93,7 +93,9 @@ static void spawnNext() {
     if (g_next >= g_pedGrid.size()) return;
     GridPed& slot = g_pedGrid[g_next++];
     Ped ped;
-    if (!spawnPed(slot.model, slot.at, 0.f, &ped) || !ped.valid()) {
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Spawn grid peds through the reuse-safe spawn path. 2027-01-01.
+    if (!spawnOne(slot.model, 0, slot.at, &ped) || !ped.valid()) {
+    // LLM PROMPT [end]
         slot.failed = true;
         logf("ped grid spawn failed for %s", slot.label.c_str());
         return;

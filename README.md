@@ -48,29 +48,39 @@ The plugin writes its log to `plugins/GangTerritories.log` and its save to `plug
 
 1. Load story mode as Jason or Lucia. Both start in San4San.
 2. Go to Key Lento. Jason's House is San4San turf. The other drawn Key Lento regions start under rival gangs.
-3. Fight updates appear as subtitles. A war, a cleared wave, a captured zone, and an attack on your turf each get a line.
-4. Drive onto owned turf in a vehicle and horn near San4San members. They get in and stay in the car.
+3. Fight updates appear as subtitles. A war, a cleared wave, a captured zone, an attack on your turf, a failed war, and a lost defense each get a line.
+4. Drive onto owned turf in a vehicle and horn near San4San members. They get in and stay in the car. A subtitle says when the crew gets in, and when a member will follow on the bike.
 5. Drive onto rival turf. Rival gang members attack. Your crew gets out and fights them.
-6. Kill three rival members who are on foot, within five minutes, while you are in that enemy zone. You can be on foot or in a car. A nearby gang member's kill also counts. Patrol drivers and passengers do not count.
-7. Stay in the war zone and clear three waves: 8, then 10, then 12 members. Leaving for too long fails the war. The zone becomes yours only after the third wave.
-8. If your turf is under attack, a red mark appears on the map. You have five minutes to get there and clear the attackers.
+6. Kill three rival members who are on foot, within five minutes, while you are in that enemy zone. You can be on foot or in a car. A nearby gang member's kill also counts. Patrol drivers and passengers do not count. The war subtitle names the gang and the zone.
+7. Stay in the war zone and clear three waves. Light turf keeps 8 members on every wave. Moderate turf sends 8, then 10, then 10. Heavy turf sends 8, then 10, then 12. Leaving for too long fails the war. The zone becomes yours only after the third wave.
+8. If your turf is under attack, a red mark appears on the map. You have five minutes to get there and clear the attackers. Winning a zone names that zone. Holding a defense names the gang that was driven off.
+
+Rival gangs do not attack your turf until you engage: enter rival turf, fight a rival, recruit a member, or horn for crew. When an attack starts, the subtitle names the attacking gang and the zone. A subtitle says you have five minutes. A gang war makes that gang hostile. Other rival gangs stay peaceful unless you provoke them. When you start a fight with a rival gang, a subtitle names that gang and the zone.
 
 A gang war does not clear your wanted level, but it stops the wanted level from rising. Missions pause gang activity, and rival gangs wait five minutes after a mission before they can attack. Loading a saved game puts the zones, badges, and turf back.
 
 ## What you can do
 
 - See each Key Lento zone on the map as a polygon. Jason's House keeps the San4San S4 badge.
-- Look at a San4San member and press Space on RECRUITE to recruit them, once respect is high enough.
-- Look at a San4San member and the prompt names them san4san. Greet becomes RECRUITE. A recruited member shows DISENGAGE. Space uses that option.
+- Look at a San4San member and press Space on RECRUITE to recruit them, once respect is high enough. Recruiting names that member in the subtitle. Leaving the crew names that member in the subtitle. A full crew also shows as a subtitle.
+- Look at a San4San member and the prompt shows that member's name and the S4 tag. Greet becomes RECRUITE. A recruited member shows DISENGAGE. Space uses that option.
+- Look at a rival gang member or a wave fighter and the prompt shows that member's name and gang tag.
+- Look at the San4San member smoking by Jason's House and the prompt shows that member's name.
 - Horn a vehicle near San4San members to fill the car with crew. The crew is capped at 3.
 - Recruited members show a green mark on the map.
+- If a recruited member dies, a subtitle names that member and respect drops.
 - Take crew onto rival turf and fight the gang that holds it.
 - Start a gang war by killing three rival members on foot, then take the zone by winning all three waves.
 - Defend owned turf when a rival gang attacks it.
-- See light, moderate, and heavy turf as one, two, or three stacked map layers. Wave weapons get stronger in those zones.
+- Stop a heavy-turf patrol to take its supplies. The cash goes to the gang balance at Jason's House. A subtitle names the gang and the zone when that patrol starts. Stopping the patrol names the supply amount that went to the gang balance. The patrol driver carries that gang's street weapon. The gunner carries an SMG. If the patrol leaves without being stopped, a subtitle says that gang's patrol left.
+- Look at a patrol driver or gunner and the prompt shows that member's name and gang tag.
+- See light, moderate, and heavy turf as one, two, or three stacked map layers. Wave weapons get stronger in those zones, and only heavy turf reaches 12 members on the last wave.
 - Press E behind a parked gang car to search the trunk for armor and a gun.
-- Rival gang cars stay locked. Gang cars use the controlling gang's color and refresh each game day.
+- Rival gang cars stay locked. Gang cars use the controlling gang's color and refresh each game day. Each gang starts with a different car from that list.
+- At 20 respect a street gang also keeps one bike at its zone. Organization turf does not get that bike.
+- After you die or get arrested, a rival zone you were fighting stops attacking, unless a gang war is still active.
 - Earn cash from owned zones, stand at the bin-bag pile at Jason's House to collect it, and earn respect by winning wars.
+- At those bin bags, press E to buy armor and a gun for $250. Higher respect buys a better gun, and a small respect spend arms the crew. Cash pickups, supply purchases, and trunk finds show as subtitles.
 - Keep cash, respect, and zone strength in the mod save.
 
 Gang switching is not in the mod yet.

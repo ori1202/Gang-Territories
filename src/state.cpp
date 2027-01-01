@@ -37,11 +37,17 @@ float g_waveWait = 0;
 float g_leaveMs = 0;
 bool g_leaveWarned = false;
 float g_nextAttackMs = 0;
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Leave gang territories unengaged until the player joins in. 2027-01-01.
+bool g_engaged = false;
+// LLM PROMPT [end]
 float g_fightTimerMs = 0;
 float g_respect = 20.f;
 int g_cash = 0;
 int g_homeCash = 0;
 uint64_t g_cashWaitUntil = 0;
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Start the stash supply cooldown empty. 2027-01-01.
+uint64_t g_supplyWaitUntil = 0;
+// LLM PROMPT [end]
 float g_territoryPct = 0;
 std::map<std::string, int> g_zoneCounts;
 float g_incomeAccum = 0;

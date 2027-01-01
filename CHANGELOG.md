@@ -2,6 +2,40 @@
 
 Gang Territories is still a beta. Each release is a GitHub prerelease.
 
+## Unreleased
+
+- A gang spawn keeps the member that was not already near the spawn point. If VISE hands back an earlier member, that ped is not enrolled again. The spawn only succeeds if a new ped appears at the point. If no new ped appears, the spawn failed.
+- Light turf keeps 8 members on every war wave. Moderate turf sends 8, then 10, then 10. Only heavy turf reaches 12 on the last wave.
+- Rival gangs do not attack your turf until you enter rival turf, fight a rival, recruit a member, or horn for crew.
+- At the Jason's House bin bags, press E to buy armor and a gun for $250. The gun follows respect. If respect can drop by 5 without losing the current respect tier, the crew gets that gun too. After a purchase, wait 2 minutes before buying again.
+- Looking at a San4San member shows that member's name and gang tag. Street members keep their gang's own guns on every other member, and the rest follow respect.
+- A heavy-turf patrol carries supplies. Wreck the car or kill both crew and $150 goes to the gang balance at Jason's House.
+- A downed gang member who is still alive is removed when the zone, wave, or crew drops them. A dead body stays.
+- Looking at a rival gang member or a wave fighter shows that member's name and gang tag.
+- Each gang starts with a different car from the existing gang-car list. The first fighter of a wave or attack is named in a subtitle.
+- Looking at the San4San member smoking by Jason's House shows that member's name.
+- When a heavy-turf patrol starts, a subtitle names that gang's patrol. Looking at the patrol driver or gunner shows that member's name and gang tag.
+- When a rival gang attacks owned turf, the subtitle names that gang and the zone.
+- Winning a zone names that zone. Holding a defense names the gang that was driven off and the zone that stayed yours.
+- A war subtitle names the gang and the zone. A lost defense names the gang that took the zone. A patrol subtitle names the zone the patrol is moving through.
+- Street gangs still get the zone bike. Organization turf does not.
+- After you die or get arrested, a rival zone you were fighting stops attacking, unless a gang war is still active.
+- A patrol keeps its gang name after the war ends. Stopping that patrol names the gang in the supply subtitle.
+- Each gang has a larger set of member names on the look prompt.
+- A gang war makes that gang hostile. Other rival gangs stay peaceful unless you provoke them, and they go back to peace when the war ends.
+- When you start a fight with a rival gang, a subtitle names that gang and the zone.
+- Recruiting, disengaging, a full crew, and the warning to return to a fight use subtitles.
+- Jason's House cash, supply purchases, and gang-trunk finds use subtitles.
+- A failed war, a cancelled invasion, and a lost defense use subtitles.
+- A patrol driver carries that gang's street weapon. The gunner still carries an SMG.
+- Horning for crew says when the crew gets in the car, and when a member will follow on the bike.
+- When a recruited member dies, a subtitle names that member and says respect dropped.
+- When a heavy-turf patrol leaves without being stopped, a subtitle says that gang's patrol left.
+- Recruiting a San4San member names that member in the subtitle.
+- Leaving the crew names that member in the subtitle.
+- When a rival gang attacks owned turf, a subtitle says you have five minutes.
+- Stopping a heavy-turf patrol names the supply amount that went to the gang balance.
+
 ## v0.6.1 — 2026-12-28
 
 - Buying something no longer clears the territory map or the NPC marks. A zone or mark is drawn again only after its map position is gone.

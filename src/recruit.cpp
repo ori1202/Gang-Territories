@@ -272,6 +272,29 @@ static bool greetPressed() {
     return hit;
 }
 
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Find the rival gang that owns a looked-at street member. 2027-01-01.
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Find a looked-at wave fighter. 2027-01-01.
+static bool findWaveMember(Ped p) {
+    for (const auto& member : g_wave)
+        if (member.ped == p) return true;
+    return false;
+}
+// LLM PROMPT [end]
+
+static bool findRivalMember(Ped p, std::string& gang) {
+    for (const Zone& z : g_zones) {
+        std::string owner = dominant(z);
+        if (owner.empty() || owner == g_cfg.playerGang) continue;
+        for (const auto& member : z.peds) {
+            if (member.ped != p) continue;
+            gang = owner;
+            return true;
+        }
+    }
+    return false;
+}
+// LLM PROMPT [end]
+
 static bool findSanMember(Ped p, Zone** zone, int* index, bool* high) {
     for (Zone& z : g_zones) {
         if (dominant(z) != g_cfg.playerGang) continue;
@@ -303,11 +326,14 @@ void tickGangLook(Ped player) {
     bool member = target.valid() && findSanMember(target, &zone, &index, &high);
     bool crew = target.valid() && recruitedPed(target);
     bool spawnedHigh = target.valid() && debugHighPed(target);
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Treat the Jason's House smoker as a named look target. 2027-01-01.
+    bool houseHigh = target.valid() && target == houseCrackPed();
+    // LLM PROMPT [end]
     bool pressed = greetPressed();
     if (pressed) g_pressAt = nowMs();
     // The look target can drop for a frame when the greet button is pressed.
     // Keep the last San4San prompt long enough to use that press.
-    bool live = member || crew || spawnedHigh;
+    bool live = member || crew || spawnedHigh || houseHigh;
     if (live) {
         g_latchPed = target;
         g_latchOffer = member && !high;
@@ -317,14 +343,39 @@ void tickGangLook(Ped player) {
                (nowMs() - g_latchAt <= 700 ||
                 (GetAsyncKeyState(VK_RBUTTON) & 0x8000) ||
                 PAD::IS_CONTROL_PRESSED(0, joaat("INPUT_AIM"))) &&
-               (recruitedPed(g_latchPed) || findSanMember(g_latchPed, &zone, &index, &high))) {
+               (recruitedPed(g_latchPed) || findSanMember(g_latchPed, &zone, &index, &high) ||
+                g_latchPed == houseCrackPed())) {
         target = g_latchPed;
         member = findSanMember(target, &zone, &index, &high);
         crew = recruitedPed(target);
         spawnedHigh = debugHighPed(target);
-        live = member || crew || spawnedHigh;
+        houseHigh = target.valid() && target == houseCrackPed();
+        live = member || crew || spawnedHigh || houseHigh;
     }
     if (!live) {
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Show a rival member name without offering recruit. 2027-01-01.
+        std::string rivalGang;
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name a looked-at wave fighter with the attacking gang. 2027-01-01.
+        bool waveMember = target.valid() && findWaveMember(target);
+        // LLM PROMPT [end]
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name a looked-at patrol member with the attacking gang. 2027-01-01.
+        bool patrolCrew = target.valid() && patrolMember(target);
+        // LLM PROMPT [end]
+        if (target.valid() && (waveMember || patrolCrew || findRivalMember(target, rivalGang))) {
+            TextLabelSet set = labelSet();
+            if (!set) return;
+            // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name a patrol member from the patrol gang, even after the war ends. 2027-01-01.
+            std::string namedGang = waveMember ? g_attacker : patrolCrew ? patrolGang() : rivalGang;
+            std::string label = memberLabel(namedGang, target.a ^ (target.b << 1));
+            // LLM PROMPT [end]
+            set(kStrangerA, label.c_str());
+            set(kStrangerB, label.c_str());
+            if (TextLabelClear clear = labelClear()) clear(kGreetLabel);
+            g_lookLabels = true;
+            g_lookMember = Ped{};
+            return;
+        }
+        // LLM PROMPT [end]
         if (g_pressAt && g_latchAt && nowMs() - g_latchAt <= 1500)
             logf("look press missed, no San4San target");
         g_pressAt = 0;
@@ -333,8 +384,11 @@ void tickGangLook(Ped player) {
     }
     TextLabelSet set = labelSet();
     if (!set) return;
-    set(kStrangerA, "san4san");
-    set(kStrangerB, "san4san");
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name the looked-at San4San member on the existing prompt. 2027-01-01.
+    std::string label = memberLabel(g_cfg.playerGang, target.a ^ (target.b << 1));
+    set(kStrangerA, label.c_str());
+    set(kStrangerB, label.c_str());
+    // LLM PROMPT [end]
     // Look prompt is the on-foot recruit path.
     bool offer = member && !high;
     bool dismiss = crew && !offer;
@@ -347,7 +401,9 @@ void tickGangLook(Ped player) {
     if (offer && usePress) {
         g_pressAt = 0;
         if (int(g_recruits.size()) >= recruitCap()) {
-            showNotification("Crew is full");
+            // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Tell the player with a subtitle when the crew is full. 2027-01-01.
+            queueSubtitle("Crew is full.");
+            // LLM PROMPT [end]
             logf("look recruit blocked, crew is full");
             return;
         }
@@ -358,10 +414,17 @@ void tickGangLook(Ped player) {
         Ped p = zone->peds[index].ped;
         g_recruits.push_back(p);
         zone->peds.erase(zone->peds.begin() + index);
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Count recruiting a member as engaging the mod. 2027-01-01.
+        noteEngaged();
+        // LLM PROMPT [end]
         g_lookMember = Ped{};
         g_latchPed = Ped{};
         logf("recruited a %s member from the look prompt", gangLabel(g_cfg.playerGang).c_str());
-        showNotification("San4San member recruited");
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name the recruited member in the subtitle. 2027-01-01.
+        std::string joined = memberLabel(g_cfg.playerGang, p.a ^ (p.b << 1));
+        joined += " joined the crew.";
+        queueSubtitle(joined.c_str());
+        // LLM PROMPT [end]
         return;
     }
     if (dismiss && usePress) {
@@ -416,7 +479,11 @@ static void disengage(Ped p, Ped player) {
     g_latchPed = Ped{};
     g_latchDismiss = false;
     logf("a %s member disengaged", gangLabel(g_cfg.playerGang).c_str());
-    showNotification("San4San member disengaged");
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name the member who left the crew. 2027-01-01.
+    std::string left = memberLabel(g_cfg.playerGang, p.a ^ (p.b << 1));
+    left += " left the crew.";
+    queueSubtitle(left.c_str());
+    // LLM PROMPT [end]
 }
 
 void tickRecruit(Ped player, int current) {
@@ -427,6 +494,8 @@ void tickRecruit(Ped player, int current) {
     int cap = recruitCap();
 
     if (horn) {
+        int crewBefore = int(g_recruits.size());
+        bool bikeBefore = g_bikeRider.valid();
         Vector3 pc = coords(player);
         for (Zone& z : g_zones) {
             if (dominant(z) != g_cfg.playerGang) continue;
@@ -436,6 +505,9 @@ void tickRecruit(Ped player, int current) {
                 if (p == g_released && nowMs() < g_releaseUntil) continue;
                 Vector3 c = coords(p);
                 if (dist2(c.x, c.y, pc.x, pc.y) > g_bal.hornRange * g_bal.hornRange) continue;
+                // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Count horning for crew as engaging the mod. 2027-01-01.
+                noteEngaged();
+                // LLM PROMPT [end]
                 int seat = freeSeat(veh);
                 if (seat < 0) {
                     if (zoneBikeCount() > 0 && !g_bikeRider.valid()) {
@@ -451,6 +523,12 @@ void tickRecruit(Ped player, int current) {
                 takeMember(z, i, veh, seat);
             }
         }
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Announce horn crew and the bike follower with subtitles. 2027-01-01.
+        if (int(g_recruits.size()) > crewBefore)
+            queueSubtitle("San4San crew got in the car.");
+        if (!bikeBefore && g_bikeRider.valid())
+            queueSubtitle("A San4San member will follow on the bike.");
+        // LLM PROMPT [end]
     }
     // Walking up no longer recruits. Look at a member and use RECRUITE.
 
@@ -458,9 +536,17 @@ void tickRecruit(Ped player, int current) {
         Ped p = g_recruits[i];
         if (killed(p)) {
             boostCrewHp(p, player, false);
+            // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Delete a downed recruit who is still alive. 2027-01-01.
+            if (exists(p) && !ENTITY::IS_ENTITY_DEAD(p)) deletePed(p);
+            // LLM PROMPT [end]
             g_rides.erase(pedKey(p));
             g_recruits.erase(g_recruits.begin() + i);
             g_respect = std::max(0.f, g_respect - float(g_bal.recruitDeathRespect));
+            // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Name a dead recruit and say respect dropped. 2027-01-01.
+            std::string died = memberLabel(g_cfg.playerGang, p.a ^ (p.b << 1));
+            died += " died. Respect dropped.";
+            queueSubtitle(died.c_str());
+            // LLM PROMPT [end]
             logf("a recruit died, respect now %.0f", g_respect);
             g_dirty = true;
             continue;
@@ -665,19 +751,112 @@ static bool addWalletCash(int amount, int64_t before, int64_t& after) {
     return after >= before + amount;
 }
 
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Spend wallet cash through the proven VISE cash native. 2027-01-01.
+static constexpr uint64_t kSupplyWaitMs = 2 * 60 * 1000;
+
+static bool spendWalletCash(int amount, int64_t before, int64_t& after) {
+    if (amount <= 0) {
+        after = before;
+        return true;
+    }
+    if (!nativeExists(kAddCash)) return false;
+    // VISE::_ADD_CASH takes a negative delta to remove wallet cash.
+    vh::invoke<int64_t>(kAddCash, kWalletPathset, -int64_t(amount));
+    if (!walletCash(after)) return false;
+    int64_t taken = before - after;
+    if (taken < amount) {
+        if (taken > 0) addWalletCash(int(taken), after, after);
+        return false;
+    }
+    return true;
+}
+
+static bool g_supplyKey = false;
+
+static bool tickHomeSupplies(Ped player) {
+    const bool down = (GetAsyncKeyState('E') & 0x8000) != 0;
+    const bool pressed = down && !g_supplyKey;
+    g_supplyKey = down;
+    if (!PED::IS_PED_ON_FOOT(player) || killed(player)) return false;
+#ifdef GT_DEV
+    if (devMenuOpen()) return false;
+#endif
+    int price = gt::stashPrice();
+    char prompt[48];
+    snprintf(prompt, sizeof(prompt), "E  Buy supplies $%d", price);
+    drawText(prompt, 0.42f, 0.82f, 0.02f, 0xFFFFFFFF, 0);
+    if (!pressed) return false;
+    static uint64_t noteAt = 0;
+    if (nowMs() < g_supplyWaitUntil) {
+        if (nowMs() >= noteAt) {
+            noteAt = nowMs() + 4000;
+            int left = int((g_supplyWaitUntil - nowMs() + 59999) / 60000);
+            char note[72];
+            snprintf(note, sizeof(note), "Come back in %d min for supplies", left);
+            queueSubtitle(note);
+        }
+        return true;
+    }
+    int64_t wallet = 0;
+    if (!walletCash(wallet)) {
+        queueSubtitle("Could not read cash.");
+        return true;
+    }
+    if (wallet < price) {
+        char note[48];
+        snprintf(note, sizeof(note), "Need $%d for supplies", price);
+        queueSubtitle(note);
+        return true;
+    }
+    int64_t after = wallet;
+    if (!spendWalletCash(price, wallet, after)) {
+        logf("could not spend cash %d wallet=%d", price, int(after));
+        queueSubtitle("Could not spend cash.");
+        return true;
+    }
+    g_cash = int(after);
+    for (int part = 0; part < 6; ++part)
+        vh::invoke<void>(0xD4074D363491668Full, player, 100.f, part, FALSE);
+    uint32_t gun = respectWeapon(0);
+    bool armed = grantGun(player, gun, false);
+    int respectCost = g_recruits.empty() ? 0 : stashRespectCost();
+    if (respectCost > 0) {
+        g_respect = std::max(0.f, g_respect - float(respectCost));
+        for (size_t i = 0; i < g_recruits.size(); ++i)
+            grantGun(g_recruits[i], respectWeapon(int(i)), false);
+    }
+    g_supplyWaitUntil = nowMs() + kSupplyWaitMs;
+    g_dirty = true;
+    noteEngaged();
+    if (respectCost > 0)
+        queueSubtitle(armed ? "Bought armor and a gun. The crew is armed." : "Bought armor. The crew is armed.");
+    else
+        queueSubtitle(armed ? "Bought armor and a gun." : "Bought armor.");
+    logf("bought home supplies price=%d wallet=%d respect=%.0f armed=%d", price, g_cash, g_respect, armed ? 1 : 0);
+    return true;
+}
+// LLM PROMPT [end]
+
 void tickHomeCash(Ped player) {
     int64_t wallet = 0;
     if (walletCash(wallet)) g_cash = int(wallet);
     Vector3 spot;
     if (!homeCashSpot(spot)) return;
-    if (g_homeCash <= 0) {
-        deleteHomePile();
+    Vector3 pc = coords(player);
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Keep the stash usable when the cash pile is empty. 2027-01-01.
+    if (dist2(pc.x, pc.y, spot.x, spot.y) > 80.f * 80.f) {
+        g_supplyKey = (GetAsyncKeyState('E') & 0x8000) != 0;
         return;
     }
-    Vector3 pc = coords(player);
-    if (dist2(pc.x, pc.y, spot.x, spot.y) > 80.f * 80.f) return;
-    ensureHomeProp(spot);
-    if (!atHomePile(pc, spot)) return;
+    if (g_homeCash > 0) ensureHomeProp(spot);
+    else deleteHomePile();
+    if (!atHomePile(pc, spot)) {
+        g_supplyKey = (GetAsyncKeyState('E') & 0x8000) != 0;
+        return;
+    }
+    if (tickHomeSupplies(player)) return;
+    if (g_homeCash <= 0) return;
+    // LLM PROMPT [end]
     static uint64_t noteAt = 0;
     if (nowMs() < g_cashWaitUntil) {
         if (nowMs() >= noteAt) {
@@ -685,7 +864,7 @@ void tickHomeCash(Ped player) {
             int left = int((g_cashWaitUntil - nowMs() + 59999) / 60000);
             char note[72];
             snprintf(note, sizeof(note), "Come back in %d min to take more", left);
-            showNotification(note);
+            queueSubtitle(note);
         }
         return;
     }
@@ -697,7 +876,7 @@ void tickHomeCash(Ped player) {
     if (room <= 0) {
         if (nowMs() >= noteAt) {
             noteAt = nowMs() + 4000;
-            showNotification("Cash is full");
+            queueSubtitle("Cash is full.");
         }
         return;
     }
@@ -706,7 +885,7 @@ void tickHomeCash(Ped player) {
     logf("wallet before pickup %d pile=%d take=%d", int(wallet), g_homeCash, take);
     if (!addWalletCash(take, wallet, after)) {
         logf("could not add cash %d wallet=%d", take, int(after));
-        showNotification("Could not add cash");
+        queueSubtitle("Could not add cash.");
         return;
     }
     g_homeCash -= take;
@@ -719,6 +898,6 @@ void tickHomeCash(Ped player) {
         snprintf(note, sizeof(note), "Collected $%d. $%d left in the gang balance", take, g_homeCash);
     else
         snprintf(note, sizeof(note), "Collected $%d", take);
-    showNotification(note);
+    queueSubtitle(note);
     logf("collected home cash %d wallet=%d pile=%d", take, g_cash, g_homeCash);
 }

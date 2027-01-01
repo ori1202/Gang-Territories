@@ -84,13 +84,21 @@ static void mainFiber() {
             logf("player at (%.1f, %.1f, %.1f)", pos.x, pos.y, pos.z);
             drawZones();
             recompute();
-            if (g_nextAttackMs <= 0) g_nextAttackMs = rollAttackDelay();
+            // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Start the rival attack timer only after engagement. 2027-01-01.
+            if (g_engaged && g_nextAttackMs <= 0) g_nextAttackMs = rollAttackDelay();
+            // LLM PROMPT [end]
             logf("territory %.0f%% %s=%d", g_territoryPct * 100.f, g_cfg.playerGang.c_str(), zonesHeld(g_cfg.playerGang));
             g_ready = true;
             continue;
         }
 
         int current = smallestZone(pos);
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Entering rival turf engages the territory loop. 2027-01-01.
+        if (current >= 0) {
+            std::string owner = dominant(g_zones[current]);
+            if (!owner.empty() && owner != g_cfg.playerGang) noteEngaged();
+        }
+        // LLM PROMPT [end]
         scanKills(player, current, uint32_t(timer));
         if (g_offense != Offense::None) tickOffense(player, pos, dt * 1000.f);
         else tickDefense(player, pos, dt * 1000.f);

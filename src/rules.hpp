@@ -29,9 +29,23 @@ struct KillWindow {
 
 int density(int strength);
 const char* densityLabel(int tier);
-int waveSize(int wave);
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Size each war wave from the zone defense tier. 2027-01-01.
+int waveSize(int tier, int wave);
+// LLM PROMPT [end]
 uint32_t waveWeapon(int tier, int wave, int index);
 uint32_t defendWeapon(int index);
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Price the Jason's House stash supplies. 2027-01-01.
+int stashPrice();
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Price the supplies carried by a gang patrol. 2027-01-01.
+int patrolSupply();
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Give each gang a stable start in the existing car list. 2027-01-01.
+int gangCarOffset(const std::string& gang);
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Street gangs keep the zone bike and organizations do not. 2027-01-01.
+bool gangUsesBike(const std::string& kind);
+// LLM PROMPT [end]
+// LLM PROMPT [end]
+// LLM PROMPT [end]
+// LLM PROMPT [end]
 bool waveCleared(int living, int nearby, int pending, int allowedStrays);
 
 enum class Recover { None, Redraw, Forget };

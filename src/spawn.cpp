@@ -112,6 +112,9 @@ void tickHouseCrack() {
     }
     if (g_houseCrack.valid()) {
         g_highTry.erase(pedKey(g_houseCrack));
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Delete a dropped house smoker that is still in the world. 2027-01-01.
+        if (exists(g_houseCrack)) deletePed(g_houseCrack);
+        // LLM PROMPT [end]
         g_houseCrack = {};
         g_houseCrackFaced = false;
     }
@@ -164,6 +167,10 @@ bool debugHighPed(Ped p) {
         if (high == p) return true;
     return false;
 }
+
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Return the existing Jason's House smoker. 2027-01-01.
+Ped houseCrackPed() { return g_houseCrack; }
+// LLM PROMPT [end]
 
 void clearZonePeds(Zone& z) {
     for (const auto& member : z.peds) {
@@ -707,16 +714,91 @@ static bool moveCar(Vehicle car, const Vector3& pos, float heading) {
     return carOnGround(car);
 }
 
-bool spawnOne(uint64_t model, uint64_t fallback, Vector3 pos, Ped* out) {
-    if (spawnPed(model, pos, 0.f, out) && out->valid()) return true;
-    if (fallback && fallback != model && spawnPed(fallback, pos, 0.f, out) && out->valid()) return true;
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Keep the gang ped that was not already near the spawn point. 2027-01-01.
+static bool listed(const std::vector<Ped>& list, Ped p) {
+    for (Ped q : list)
+        if (q == p) return true;
     return false;
 }
 
-const char* gangCar(int index) {
-    static const char* cars[] = {"emperor", "primo", "buccaneer", "chino", "manana"};
-    return cars[index % 5];
+static void rememberNear(std::vector<Ped>& list, Ped p, Vector3 pos) {
+    if (!exists(p) || listed(list, p)) return;
+    Vector3 c = coords(p);
+    if (dist2(c.x, c.y, pos.x, pos.y) > 10.f * 10.f) return;
+    list.push_back(p);
 }
+
+// VISE spawnPed polls GET_CLOSEST_PED within 10 m, so record that same radius.
+static std::vector<Ped> pedsNear(Vector3 pos) {
+    std::vector<Ped> list;
+    static int set = 0;
+    if (!ITEMSET::IS_ITEMSET_VALID(set)) set = ITEMSET::CREATE_ITEMSET(TRUE);
+    if (ITEMSET::IS_ITEMSET_VALID(set)) {
+        ITEMSET::_CLEAR_ITEMSET(set);
+        ENTITY::_GET_ENTITIES_NEAR_POINT(pos, 10.f, set, 1);
+        int n = ITEMSET::GET_ITEMSET_SIZE(set);
+        for (int i = 0; i < n; ++i) {
+            Ped p = MISC::_GET_ENTITY_FROM_ITEM(ITEMSET::GET_INDEXED_ITEM_IN_ITEMSET(i, set));
+            if (p.valid() && !listed(list, p)) list.push_back(p);
+        }
+        ITEMSET::_CLEAR_ITEMSET(set);
+    }
+    rememberNear(list, me(), pos);
+    for (const Zone& z : g_zones)
+        for (const auto& member : z.peds) rememberNear(list, member.ped, pos);
+    for (Ped recruit : g_recruits) rememberNear(list, recruit, pos);
+    for (const auto& member : g_wave) rememberNear(list, member.ped, pos);
+    rememberNear(list, g_houseCrack, pos);
+    for (Ped high : g_debugHigh) rememberNear(list, high, pos);
+    return list;
+}
+
+static bool freshPed(const std::vector<Ped>& before, Vector3 pos, Ped* out) {
+    Ped best{};
+    float bestD = 10.f * 10.f;
+    for (Ped p : pedsNear(pos)) {
+        if (!exists(p) || p == me() || listed(before, p)) continue;
+        Vector3 c = coords(p);
+        float d = dist2(c.x, c.y, pos.x, pos.y);
+        if (d > bestD) continue;
+        bestD = d;
+        best = p;
+    }
+    if (!best.valid()) return false;
+    *out = best;
+    return true;
+}
+
+static bool spawnFresh(uint64_t model, Vector3 pos, Ped* out) {
+    std::vector<Ped> before = pedsNear(pos);
+    Ped got{};
+    if (spawnPed(model, pos, 0.f, &got) && got.valid() && !listed(before, got)) {
+        *out = got;
+        return true;
+    }
+    // spawnPed can hand back an earlier same-model member and leave the new ped hidden.
+    if (got.valid() && listed(before, got)) {
+        logf("spawn reused a ped already at %.1f, %.1f", pos.x, pos.y);
+        return freshPed(before, pos, out);
+    }
+    return false;
+}
+
+bool spawnOne(uint64_t model, uint64_t fallback, Vector3 pos, Ped* out) {
+    if (spawnFresh(model, pos, out)) return true;
+    if (fallback && fallback != model && spawnFresh(fallback, pos, out)) return true;
+// LLM PROMPT [end]
+    return false;
+}
+
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Start each gang on a different existing gang car. 2027-01-01.
+const char* gangCar(const std::string& owner, int index) {
+    static const char* cars[] = {"emperor", "primo", "buccaneer", "chino", "manana"};
+    int slot = (gt::gangCarOffset(owner) + index) % 5;
+    if (slot < 0) slot += 5;
+    return cars[slot];
+}
+// LLM PROMPT [end]
 
 bool placeCar(Zone& z, int index, const char* model, Vehicle* out, const std::string& owner) {
     Vector3 pos;
@@ -756,14 +838,16 @@ static void spawnZoneCars(Zone& z) {
     bool waiting = false;
     for (int i = int(z.cars.size()); i < want; ++i) {
         Vehicle car;
-        if (!placeCar(z, i, gangCar(i + z.carDay), &car, z.heldBy)) {
+        if (!placeCar(z, i, gangCar(z.heldBy, i + z.carDay), &car, z.heldBy)) {
             waiting = true;
             continue;
         }
         z.cars.push_back(car);
         if (!carOnGround(car)) waiting = true;
     }
-    if (zoneBikeCount() > 0 && !exists(z.bike)) {
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Spawn a zone bike only for a street gang. 2027-01-01.
+    if (zoneWantsBike(z.heldBy) && !exists(z.bike)) {
+    // LLM PROMPT [end]
         Vehicle bike;
         if (placeCar(z, want + 1, "sanchez", &bike, z.heldBy)) {
             z.bike = bike;
@@ -796,8 +880,10 @@ static void fixZoneCars(Zone& z) {
     for (Vehicle car : z.cars) {
         if (needsRoadFix(car)) waiting = true;
     }
-    if (zoneBikeCount() > 0 && (!exists(z.bike) || needsRoadFix(z.bike))) waiting = true;
-    if (zoneBikeCount() == 0 && exists(z.bike)) {
+    // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Keep a zone bike only while that street gang should have one. 2027-01-01.
+    if (zoneWantsBike(z.heldBy) && (!exists(z.bike) || needsRoadFix(z.bike))) waiting = true;
+    if (!zoneWantsBike(z.heldBy) && exists(z.bike)) {
+    // LLM PROMPT [end]
         retireGangCar(z.bike);
         z.bike = Vehicle{};
     }
@@ -831,23 +917,23 @@ static void fixZoneCars(Zone& z) {
             continue;
         }
         Vehicle car;
-        if (placeCar(z, i, gangCar(i + z.carDay), &car, z.heldBy)) z.cars[i] = car;
+        if (placeCar(z, i, gangCar(z.heldBy, i + z.carDay), &car, z.heldBy)) z.cars[i] = car;
         else z.cars[i] = Vehicle{};
         logf("%s respawned a gang car to find ground", z.id.c_str());
     }
     z.cars.erase(std::remove_if(z.cars.begin(), z.cars.end(), [](Vehicle car) { return !car.valid(); }), z.cars.end());
     for (int i = int(z.cars.size()); i < want; ++i) {
         Vehicle car;
-        if (placeCar(z, i, gangCar(i + z.carDay), &car, z.heldBy)) z.cars.push_back(car);
+        if (placeCar(z, i, gangCar(z.heldBy, i + z.carDay), &car, z.heldBy)) z.cars.push_back(car);
     }
-    if (zoneBikeCount() > 0 && exists(z.bike) && needsRoadFix(z.bike)) {
+    if (zoneWantsBike(z.heldBy) && exists(z.bike) && needsRoadFix(z.bike)) {
         Vector3 pos;
         float heading = 0.f;
         if ((findCarSpot(z, want + 1, &pos, &heading) || randomRoadArea(z, &pos, &heading)) &&
             moveCar(z.bike, pos, heading)) {
             logf("%s moved the gang bike onto the road", z.id.c_str());
         }
-    } else if (zoneBikeCount() > 0 && !exists(z.bike)) {
+    } else if (zoneWantsBike(z.heldBy) && !exists(z.bike)) {
         Vehicle bike;
         if (placeCar(z, want + 1, "sanchez", &bike, z.heldBy)) {
             z.bike = bike;
@@ -856,6 +942,29 @@ static void fixZoneCars(Zone& z) {
     }
 }
 
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Treat a rival gang as hostile only while it is provoked or fighting the current war. 2027-01-01.
+static bool rivalGangActive(const std::string& owner) {
+    if (g_fight >= 0 && owner == g_attacker) return true;
+    for (const Zone& zone : g_zones)
+        if (zone.provoked && leadingGang(zone) == owner) return true;
+    return false;
+}
+
+void calmIdleRivals() {
+    if (g_fight >= 0) return;
+    for (Zone& z : g_zones) {
+        std::string owner = leadingGang(z);
+        if (owner.empty() || owner == g_cfg.playerGang || rivalGangActive(owner)) continue;
+        auto gang = g_gangs.find(owner);
+        if (gang == g_gangs.end()) continue;
+        for (const auto& member : z.peds) {
+            if (!exists(member.ped) || killed(member.ped)) continue;
+            holdPeace(member.ped, gang->second.group);
+        }
+    }
+}
+// LLM PROMPT [end]
+
 void spawnAmbient(Zone& z, const Vector3& player) {
     if (strengthSum(z) < g_bal.gangAreaMin) return;
     for (auto it = z.peds.begin(); it != z.peds.end();) {
@@ -863,6 +972,9 @@ void spawnAmbient(Zone& z, const Vector3& player) {
             ++it;
             continue;
         }
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Delete a downed street member who is still alive. 2027-01-01.
+        if (exists(it->ped) && !ENTITY::IS_ENTITY_DEAD(it->ped)) deletePed(it->ped);
+        // LLM PROMPT [end]
         it = z.peds.erase(it);
         if (!z.refillAt) z.refillAt = nowMs() + 15000;
     }
@@ -904,9 +1016,13 @@ void spawnAmbient(Zone& z, const Vector3& player) {
             continue;
         }
         ENTITY::SET_ENTITY_ALPHA(ped, 255, FALSE);
-        arm(ped, respectWeapon(i), 40 + tier * 8);
-        if (hostile && !z.provoked && g_fight < 0) holdPeace(ped, gang.group);
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Arm a street member with the gang weapon mix. 2027-01-01.
+        arm(ped, streetWeapon(owner, i), 40 + tier * 8);
+        // LLM PROMPT [end]
+        // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Keep a rival gang peaceful unless that gang is provoked or in the current war. 2027-01-01.
+        if (hostile && !rivalGangActive(owner)) holdPeace(ped, gang.group);
         else enroll(ped, gang.group, !hostile);
+        // LLM PROMPT [end]
         TurfMember member{ped};
         member.squad = squad;
         member.leader = !mate.valid();
@@ -947,7 +1063,9 @@ void tickPop(const Vector3& pos) {
         if (z.spawned && z.heldBy != leadingGang(z)) clearZonePeds(z);
         if (z.spawned && z.armedTier != tier) {
             for (size_t i = 0; i < z.peds.size(); ++i)
-                if (!killed(z.peds[i].ped)) arm(z.peds[i].ped, respectWeapon(int(i)), 40 + tier * 8);
+                // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Rearm street members with the gang weapon mix. 2027-01-01.
+                if (!killed(z.peds[i].ped)) arm(z.peds[i].ped, streetWeapon(leadingGang(z), int(i)), 40 + tier * 8);
+                // LLM PROMPT [end]
             z.armedTier = tier;
         }
         if (day != z.carDay) {
@@ -968,6 +1086,9 @@ void tickPop(const Vector3& pos) {
     }
     for (auto it = g_debugHigh.begin(); it != g_debugHigh.end();) {
         if (killed(*it)) {
+            // LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Delete a dropped debug smoker that is still alive. 2027-01-01.
+            if (exists(*it) && !ENTITY::IS_ENTITY_DEAD(*it)) deletePed(*it);
+            // LLM PROMPT [end]
             g_highTry.erase(pedKey(*it));
             it = g_debugHigh.erase(it);
             continue;

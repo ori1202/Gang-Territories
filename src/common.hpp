@@ -155,11 +155,17 @@ extern float g_waveWait;
 extern float g_leaveMs;
 extern bool g_leaveWarned;
 extern float g_nextAttackMs;
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Track whether the player has engaged gang territories. 2027-01-01.
+extern bool g_engaged;
+// LLM PROMPT [end]
 extern float g_fightTimerMs;
 extern float g_respect;
 extern int g_cash;
 extern int g_homeCash;
 extern uint64_t g_cashWaitUntil;
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Remember the stash supply cooldown. 2027-01-01.
+extern uint64_t g_supplyWaitUntil;
+// LLM PROMPT [end]
 extern float g_territoryPct;
 extern std::map<std::string, int> g_zoneCounts;
 extern float g_incomeAccum;
@@ -195,7 +201,17 @@ uint32_t weaponHash(const std::string& name);
 int respectTier();
 int zoneCarCount();
 int zoneBikeCount();
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Declare the zone bike check for street gangs. 2027-01-01.
+bool zoneWantsBike(const std::string& owner);
+// LLM PROMPT [end]
 uint32_t respectWeapon(int index);
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Declare gang member names and street weapons. 2027-01-01.
+std::string memberLabel(const std::string& gangId, uint64_t key);
+uint32_t streetWeapon(const std::string& gangId, int index);
+// LLM PROMPT [end]
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Declare the respect cost of a stash purchase. 2027-01-01.
+int stashRespectCost();
+// LLM PROMPT [end]
 
 Ped me();
 bool exists(const Ped& p);
@@ -207,6 +223,9 @@ void deletePed(Ped p);
 void deleteVehicle(Vehicle v);
 void enroll(Ped p, uint32_t group, bool friendly);
 void holdPeace(Ped p, uint32_t group);
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Declare the return to peace for rival gangs that are not fighting. 2027-01-01.
+void calmIdleRivals();
+// LLM PROMPT [end]
 bool grantGun(Ped p, uint32_t weapon, bool equip);
 void clearWeaponRequests();
 void arm(Ped p, uint32_t weapon, int accuracy);
@@ -287,7 +306,9 @@ bool ambientSpot(const Zone& zone, const Vector3& player, int index, Vector3& sp
 bool validPedLevel(Ped ped, float playerZ);
 bool spawnStreetPed(uint64_t model, uint64_t fallback, Vector3 spot, Ped* out);
 bool placeCar(Zone& z, int index, const char* model, Vehicle* out, const std::string& owner);
-const char* gangCar(int index);
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Pick a gang car from the controlling gang. 2027-01-01.
+const char* gangCar(const std::string& owner, int index);
+// LLM PROMPT [end]
 void unregisterGangCar(Vehicle car);
 void registerGangCar(Vehicle car, const std::string& gang, bool bike);
 void retireGangCar(Vehicle car, bool despawnMoving = false);
@@ -295,6 +316,9 @@ bool nearEventCar(float x, float y);
 void clearZonePeds(Zone& z);
 void clearDebugHigh();
 bool debugHighPed(Ped p);
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Declare the existing Jason's House smoker. 2027-01-01.
+Ped houseCrackPed();
+// LLM PROMPT [end]
 void spawnAmbient(Zone& z, const Vector3& player);
 void walkZone(Zone& z);
 void tickHouseCrack();
@@ -323,6 +347,12 @@ void clearInvasionCars();
 void tryPatrol();
 void tickVehicles(Ped player, const Vector3& pos, float dtMs);
 void clearPatrol();
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Declare the patrol crew look check. 2027-01-01.
+bool patrolMember(Ped p);
+// LLM PROMPT [end]
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Declare the gang that owns the current patrol. 2027-01-01.
+std::string patrolGang();
+// LLM PROMPT [end]
 void forgetVehicles();
 void clearPaintCache();
 void resetWar();
@@ -334,6 +364,9 @@ void tickPop(const Vector3& pos);
 void tickOffense(Ped player, const Vector3& pos, float dtMs);
 void tickDefense(Ped player, const Vector3& pos, float dtMs);
 float rollAttackDelay();
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Mark the territory loop as engaged by the player. 2027-01-01.
+void noteEngaged();
+// LLM PROMPT [end]
 void scanKills(Ped player, int current, uint32_t timer);
 
 int recruitCap();

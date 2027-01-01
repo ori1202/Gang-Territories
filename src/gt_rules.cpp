@@ -97,6 +97,25 @@ uint32_t defendWeapon(int index) {
     return weapons[index % 4];
 }
 
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Price one stash supply purchase at Jason's House. 2027-01-01.
+int stashPrice() { return 250; }
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Set the cash recovered from a beaten gang patrol. 2027-01-01.
+int patrolSupply() { return 150; }
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Map each gang to a start index in the existing car list. 2027-01-01.
+int gangCarOffset(const std::string& gang) {
+    static const char* gangs[] = {"PTT", "SAN4SAN", "FINAL_CHAPTER", "MARABUNTA", "KOLT",
+                                  "GUARDIA", "POLILLA", "KINGFISHERS", "BALKAN"};
+    for (int i = 0; i < 9; ++i)
+        if (gang == gangs[i]) return i;
+    return 0;
+}
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Organizations do not use the street gang bike. 2027-01-01.
+bool gangUsesBike(const std::string& kind) { return kind != "organization"; }
+// LLM PROMPT [end]
+// LLM PROMPT [end]
+// LLM PROMPT [end]
+// LLM PROMPT [end]
+
 // Offense: kill three rival foot soldiers in this enemy turf. The player can
 // be on foot or in a car. A gang member's kill also counts when that member
 // is close to the player. Patrol drivers and passengers never count.
@@ -131,14 +150,24 @@ const char* densityLabel(int tier) {
 // above or below the player. Check the landing again after ground snapping.
 // Failed placements are retried without consuming an enemy slot.
 //
-// 8 + 10 + 12 = 30 attackers. Density scales weapons and accuracy, not headcount.
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Scale war wave size by light, moderate, and heavy turf. 2027-01-01.
+// Light waves stay at 8. Moderate waves are 8, 10, then 10. Heavy waves are 8, 10, then 12.
+// LLM PROMPT [end]
 // Ten-second breaks. Use small groups if the whole wave won't fit off camera.
 // One distant survivor may be skipped once all reinforcements have arrived.
 // Downed enemies stop counting when their markers disappear. Live enemies
 // stranded for 12 seconds regroup on the street without adding a kill.
 // Wanted stars can fall but cannot rise. Leave: 10s warning, 30s failure.
 // Capture and +45 respect only after wave three; no early ownership change.
-int waveSize(int wave) { return 8 + 2 * (wave - 1); }
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Return 8, 10, or 12 wave members from the defense tier. 2027-01-01.
+int waveSize(int tier, int wave) {
+    if (tier < 0) tier = 0;
+    if (tier > 2) tier = 2;
+    if (wave <= 1) return 8;
+    if (wave == 2) return tier == 0 ? 8 : 10;
+    return tier == 0 ? 8 : tier == 1 ? 10 : 12;
+}
+// LLM PROMPT [end]
 
 bool waveCleared(int living, int nearby, int pending, int allowedStrays) {
     return pending == 0 && nearby == 0 && living <= std::min(1, allowedStrays);
@@ -200,7 +229,7 @@ uint32_t waveWeapon(int tier, int wave, int index) {
 // respect >= 20 -> 1
 // else 0
 // zone cars = 1 + tier
-// zone bike = 1 if respect >= 20, else 0
+// zone bike = 1 if respect >= 20 and the gang is a street gang, else 0
 // ambient accuracy = 40 + tier * 8
 
 // Weapons by respect tier
@@ -213,6 +242,10 @@ uint32_t waveWeapon(int tier, int wave, int index) {
 // Income
 // every 20 s, if gangs_active:
 //   cash += 50 * zones held by the player gang
+// LLM PROMPT [start](YET TO BE CLASSIFIED BY A CERTIFYING AUTHORITY) description: Note the Jason's House stash purchase. 2027-01-01.
+// At the Jason's House bin bags, E buys armor and a respect-tier gun for stashPrice.
+// If respect can fall by 5 without losing the current respect tier or the bike, the crew also gets that gun.
+// LLM PROMPT [end]
 
 
 // Save: strength by info_id, cash, respect and remaining attack delay.
